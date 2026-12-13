@@ -57,6 +57,15 @@ const STATUS_COLOR = {
   QUARANTINED: 'error'
 };
 
+function formatApiError(err, fallback) {
+  const detail = err?.response?.data?.detail;
+  if (typeof detail === 'string') return detail;
+  if (detail && typeof detail === 'object') {
+    return detail.error_message || detail.message || JSON.stringify(detail);
+  }
+  return err?.message || fallback;
+}
+
 function KnowledgeBasePage() {
   const [docs, setDocs] = useState([]);
   const [totalCount, setTotalCount] = useState(0);
@@ -106,11 +115,7 @@ function KnowledgeBasePage() {
       setDocs(items);
       setTotalCount(data.total ?? data.total_count ?? items.length);
     } catch (err) {
-      const msg =
-        err?.response?.data?.detail ||
-        err?.message ||
-        'Unable to reach Knowledge Base service (:8001).';
-      setError(typeof msg === 'string' ? msg : JSON.stringify(msg));
+      setError(formatApiError(err, 'Unable to reach Knowledge Base service (:8001).'));
     } finally {
       setLoading(false);
     }
@@ -131,9 +136,7 @@ function KnowledgeBasePage() {
       const list = Array.isArray(data) ? data : data.chunks || data.items || [];
       setChunks(list);
     } catch (err) {
-      setChunksError(
-        err?.response?.data?.detail || err?.message || 'Failed to load document chunks.'
-      );
+      setChunksError(formatApiError(err, 'Failed to load document chunks.'));
     } finally {
       setChunksLoading(false);
     }
@@ -179,10 +182,7 @@ function KnowledgeBasePage() {
       });
       fetchDocs();
     } catch (err) {
-      const detail = err?.response?.data?.detail;
-      setUploadError(
-        typeof detail === 'string' ? detail : detail ? JSON.stringify(detail) : err.message
-      );
+      setUploadError(formatApiError(err, 'Upload failed.'));
     } finally {
       setUploading(false);
     }
@@ -202,7 +202,7 @@ function KnowledgeBasePage() {
     } catch (err) {
       setBanner({
         severity: 'error',
-        text: err?.response?.data?.detail || err?.message || 'Failed to delete document.'
+        text: formatApiError(err, 'Failed to delete document.')
       });
     } finally {
       setDeleting(false);
