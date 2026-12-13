@@ -72,6 +72,7 @@ function KnowledgeBasePage() {
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(10);
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [sourceTypeFilter, setSourceTypeFilter] = useState('');
 
@@ -100,6 +101,13 @@ function KnowledgeBasePage() {
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
 
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search.trim());
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [search]);
+
   const fetchDocs = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -107,7 +115,7 @@ function KnowledgeBasePage() {
       const data = await getDocuments({
         page: page + 1,
         page_size: rowsPerPage,
-        search: search.trim(),
+        search: debouncedSearch,
         status: statusFilter,
         source_type: sourceTypeFilter
       });
@@ -119,7 +127,7 @@ function KnowledgeBasePage() {
     } finally {
       setLoading(false);
     }
-  }, [page, rowsPerPage, search, statusFilter, sourceTypeFilter]);
+  }, [page, rowsPerPage, debouncedSearch, statusFilter, sourceTypeFilter]);
 
   useEffect(() => {
     fetchDocs();
@@ -589,7 +597,10 @@ function KnowledgeBasePage() {
             <Select
               label="Category"
               value={category}
-              onChange={(e) => setCategory(e.target.value)}
+              onChange={(e) => {
+                setCategory(e.target.value);
+                setUploadError(null);
+              }}
             >
               <MenuItem value="file">File Upload (.pdf, .txt, .docx, .csv, .json)</MenuItem>
               <MenuItem value="web_page">Web Page URL</MenuItem>

@@ -98,7 +98,7 @@ function TopBar({ user }) {
         </Tooltip>
 
         <IconButton onClick={(e) => setAnchorEl(e.currentTarget)} size="small" aria-label="Account menu">
-          <UserAvatar user={user} />
+          <UserAvatar name={user?.name || 'User'} />
         </IconButton>
         <Menu anchorEl={anchorEl} open={Boolean(anchorEl)} onClose={() => setAnchorEl(null)}>
           <MenuItem disabled sx={{ fontSize: '0.8rem', opacity: 0.8 }}>
