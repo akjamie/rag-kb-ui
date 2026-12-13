@@ -1,0 +1,62 @@
+import axios from 'axios';
+
+const DOC_LOG_API_HOST = import.meta.env.VITE_DOC_LOG_API_URL || 'http://localhost:8001';
+
+const docLogApi = axios.create({
+  baseURL: DOC_LOG_API_HOST,
+  timeout: 60000,
+  headers: {
+    'Content-Type': 'application/json'
+  },
+  withCredentials: false
+});
+
+export const getCurrentUser = () => {
+  const userStr = localStorage.getItem('user');
+  if (!userStr) return null;
+  try {
+    return JSON.parse(userStr);
+  } catch {
+    return null;
+  }
+};
+
+docLogApi.interceptors.request.use((config) => {
+  const token = localStorage.getItem('token');
+  const user = getCurrentUser();
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  if (user?.id) {
+    config.headers['X-User-Id'] = user.id;
+  }
+  return config;
+});
+
+export const getDocuments = async ({ page = 1, page_size = 10, search = '', status = '', source_type = '' } = {}) => {
+  const params = new URLSearchParams({ page: String(page), page_size: String(page_size) });
+  if (search) params.append('search', search);
+  if (status) params.append('status', status);
+  if (source_type) params.append('source_type', source_type);
+  const response = await docLogApi.get(`/embedding/docs?${params.toString()}`);
+  return response.data;
+};
+
+export const uploadDocument = async (formData) => {
+  const response = await docLogApi.post('/embedding/docs/upload', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' }
+  });
+  return response.data;
+};
+
+export const deleteDocument = async (logId) => {
+  const response = await docLogApi.delete(`/embedding/docs/${encodeURIComponent(logId)}`);
+  return response.data;
+};
+
+export const getDocumentChunks = async (logId) => {
+  const response = await docLogApi.get(`/embedding/docs/${encodeURIComponent(logId)}/chunks`);
+  return response.data;
+};
+
+export default docLogApi;

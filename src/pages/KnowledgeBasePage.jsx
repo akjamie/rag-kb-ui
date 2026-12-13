@@ -1,0 +1,687 @@
+import { useState, useEffect, useCallback } from 'react';
+import {
+  Box,
+  Container,
+  Typography,
+  Paper,
+  Button,
+  TextField,
+  Select,
+  MenuItem,
+  FormControl,
+  InputLabel,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+  TablePagination,
+  Chip,
+  IconButton,
+  Tooltip,
+  Alert,
+  Skeleton,
+  Drawer,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogActions,
+  Divider,
+  Stack,
+  InputAdornment
+} from '@mui/material';
+import UploadFileOutlinedIcon from '@mui/icons-material/UploadFileOutlined';
+import RefreshIcon from '@mui/icons-material/Refresh';
+import SearchIcon from '@mui/icons-material/Search';
+import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
+import ViewAgendaOutlinedIcon from '@mui/icons-material/ViewAgendaOutlined';
+import CloseIcon from '@mui/icons-material/Close';
+import InsertDriveFileOutlinedIcon from '@mui/icons-material/InsertDriveFileOutlined';
+import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
+import HourglassEmptyIcon from '@mui/icons-material/HourglassEmpty';
+import ErrorOutlineIcon from '@mui/icons-material/ErrorOutline';
+import {
+  getDocuments,
+  uploadDocument,
+  deleteDocument,
+  getDocumentChunks
+} from '../services/api';
+
+const STATUS_COLOR = {
+  COMPLETED: 'success',
+  INDEXED: 'success',
+  PENDING: 'warning',
+  PROCESSING: 'info',
+  FAILED: 'error',
+  QUARANTINED: 'error'
+};
+
+function KnowledgeBasePage() {
+  const [docs, setDocs] = useState([]);
+  const [totalCount, setTotalCount] = useState(0);
+  const [page, setPage] = useState(0);
+  const [rowsPerPage, setRowsPerPage] = useState(10);
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const [sourceTypeFilter, setSourceTypeFilter] = useState('');
+
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [banner, setBanner] = useState(null);
+
+  // Chunk drawer state
+  const [chunkDrawerOpen, setChunkDrawerOpen] = useState(false);
+  const [selectedDoc, setSelectedDoc] = useState(null);
+  const [chunks, setChunks] = useState([]);
+  const [chunksLoading, setChunksLoading] = useState(false);
+  const [chunksError, setChunksError] = useState(null);
+
+  // Upload dialog state
+  const [uploadOpen, setUploadOpen] = useState(false);
+  const [category, setCategory] = useState('file');
+  const [selectedFile, setSelectedFile] = useState(null);
+  const [urlInput, setUrlInput] = useState('');
+  const [snippetTitle, setSnippetTitle] = useState('');
+  const [snippetContent, setSnippetContent] = useState('');
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState(null);
+
+  // Delete dialog state
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+
+  const fetchDocs = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const data = await getDocuments({
+        page: page + 1,
+        page_size: rowsPerPage,
+        search: search.trim(),
+        status: statusFilter,
+        source_type: sourceTypeFilter
+      });
+      const items = data.items || data.documents || data.logs || [];
+      setDocs(items);
+      setTotalCount(data.total ?? data.total_count ?? items.length);
+    } catch (err) {
+      const msg =
+        err?.response?.data?.detail ||
+        err?.message ||
+        'Unable to reach Knowledge Base service (:8001).';
+      setError(typeof msg === 'string' ? msg : JSON.stringify(msg));
+    } finally {
+      setLoading(false);
+    }
+  }, [page, rowsPerPage, search, statusFilter, sourceTypeFilter]);
+
+  useEffect(() => {
+    fetchDocs();
+  }, [fetchDocs]);
+
+  const handleOpenChunks = async (doc) => {
+    setSelectedDoc(doc);
+    setChunkDrawerOpen(true);
+    setChunks([]);
+    setChunksError(null);
+    setChunksLoading(true);
+    try {
+      const data = await getDocumentChunks(doc.id);
+      const list = Array.isArray(data) ? data : data.chunks || data.items || [];
+      setChunks(list);
+    } catch (err) {
+      setChunksError(
+        err?.response?.data?.detail || err?.message || 'Failed to load document chunks.'
+      );
+    } finally {
+      setChunksLoading(false);
+    }
+  };
+
+  const handleUploadSubmit = async () => {
+    setUploadError(null);
+    const formData = new FormData();
+    formData.append('category', category);
+
+    if (category === 'file') {
+      if (!selectedFile) {
+        setUploadError('Please select a file (.pdf, .txt, .docx, .csv, .json).');
+        return;
+      }
+      formData.append('file', selectedFile);
+    } else if (category === 'knowledge_snippet') {
+      if (!snippetContent.trim()) {
+        setUploadError('Snippet content is required.');
+        return;
+      }
+      formData.append('title', snippetTitle.trim() || 'Untitled Snippet');
+      formData.append('content', snippetContent.trim());
+    } else {
+      if (!urlInput.trim()) {
+        setUploadError('A valid http:// or https:// URL is required.');
+        return;
+      }
+      formData.append('url', urlInput.trim());
+    }
+
+    setUploading(true);
+    try {
+      const res = await uploadDocument(formData);
+      setUploadOpen(false);
+      setSelectedFile(null);
+      setUrlInput('');
+      setSnippetTitle('');
+      setSnippetContent('');
+      setBanner({
+        severity: 'success',
+        text: res?.message || 'Document queued for indexing.'
+      });
+      fetchDocs();
+    } catch (err) {
+      const detail = err?.response?.data?.detail;
+      setUploadError(
+        typeof detail === 'string' ? detail : detail ? JSON.stringify(detail) : err.message
+      );
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      await deleteDocument(deleteTarget.id);
+      setBanner({
+        severity: 'success',
+        text: `Deleted "${deleteTarget.source}" from knowledge base.`
+      });
+      setDeleteTarget(null);
+      fetchDocs();
+    } catch (err) {
+      setBanner({
+        severity: 'error',
+        text: err?.response?.data?.detail || err?.message || 'Failed to delete document.'
+      });
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const completedCount = docs.filter((d) =>
+    ['COMPLETED', 'INDEXED'].includes((d.status || '').toUpperCase())
+  ).length;
+  const pendingCount = docs.filter((d) =>
+    ['PENDING', 'PROCESSING'].includes((d.status || '').toUpperCase())
+  ).length;
+  const failedCount = docs.filter((d) =>
+    ['FAILED', 'QUARANTINED'].includes((d.status || '').toUpperCase())
+  ).length;
+
+  return (
+    <Container maxWidth="xl" sx={{ py: 3.5 }}>
+      {/* Header Row */}
+      <Box
+        sx={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 2,
+          mb: 3
+        }}
+      >
+        <Box>
+          <Typography variant="h5">Document Corpus &amp; Indexing</Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+            Ingest, inspect embedding chunks, and govern vector records stored in Qdrant &amp; Neo4j.
+          </Typography>
+        </Box>
+        <Stack direction="row" spacing={1.25}>
+          <Button
+            variant="outlined"
+            startIcon={<RefreshIcon />}
+            onClick={fetchDocs}
+            disabled={loading}
+            sx={{ borderColor: 'divider', color: 'text.primary' }}
+          >
+            Refresh
+          </Button>
+          <Button
+            variant="contained"
+            startIcon={<UploadFileOutlinedIcon />}
+            onClick={() => {
+              setUploadError(null);
+              setUploadOpen(true);
+            }}
+          >
+            Ingest Document
+          </Button>
+        </Stack>
+      </Box>
+
+      {banner && (
+        <Alert severity={banner.severity} onClose={() => setBanner(null)} sx={{ mb: 2.5 }}>
+          {banner.text}
+        </Alert>
+      )}
+
+      {/* KPI Strip */}
+      <Box
+        sx={{
+          display: 'grid',
+          gridTemplateColumns: { xs: '1fr 1fr', md: 'repeat(4, 1fr)' },
+          gap: 2,
+          mb: 3
+        }}
+      >
+        {[
+          {
+            label: 'Total Indexed Records',
+            value: totalCount,
+            icon: <InsertDriveFileOutlinedIcon color="primary" fontSize="small" />
+          },
+          {
+            label: 'Completed (Page)',
+            value: completedCount,
+            icon: <CheckCircleOutlineIcon color="success" fontSize="small" />
+          },
+          {
+            label: 'Pending / Processing',
+            value: pendingCount,
+            icon: <HourglassEmptyIcon color="warning" fontSize="small" />
+          },
+          {
+            label: 'Failed / Quarantined',
+            value: failedCount,
+            icon: <ErrorOutlineIcon color="error" fontSize="small" />
+          }
+        ].map((kpi) => (
+          <Paper key={kpi.label} sx={{ p: 2.25 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1 }}>
+              <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
+                {kpi.label}
+              </Typography>
+              {kpi.icon}
+            </Box>
+            <Typography
+              variant="h5"
+              sx={{ fontVariantNumeric: 'tabular-nums', fontWeight: 700 }}
+            >
+              {loading ? <Skeleton width={48} /> : kpi.value}
+            </Typography>
+          </Paper>
+        ))}
+      </Box>
+
+      {/* Filter Bar */}
+      <Paper sx={{ p: 2, mb: 2.5 }}>
+        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
+          <TextField
+            size="small"
+            placeholder="Search by source path or ID..."
+            value={search}
+            onChange={(e) => {
+              setPage(0);
+              setSearch(e.target.value);
+            }}
+            sx={{ flexGrow: 1 }}
+            InputProps={{
+              startAdornment: (
+                <InputAdornment position="start">
+                  <SearchIcon fontSize="small" color="action" />
+                </InputAdornment>
+              )
+            }}
+          />
+          <FormControl size="small" sx={{ minWidth: 160 }}>
+            <InputLabel>Status</InputLabel>
+            <Select
+              label="Status"
+              value={statusFilter}
+              onChange={(e) => {
+                setPage(0);
+                setStatusFilter(e.target.value);
+              }}
+            >
+              <MenuItem value="">All Statuses</MenuItem>
+              <MenuItem value="COMPLETED">Completed</MenuItem>
+              <MenuItem value="PENDING">Pending</MenuItem>
+              <MenuItem value="FAILED">Failed</MenuItem>
+              <MenuItem value="QUARANTINED">Quarantined</MenuItem>
+            </Select>
+          </FormControl>
+          <FormControl size="small" sx={{ minWidth: 160 }}>
+            <InputLabel>Source Type</InputLabel>
+            <Select
+              label="Source Type"
+              value={sourceTypeFilter}
+              onChange={(e) => {
+                setPage(0);
+                setSourceTypeFilter(e.target.value);
+              }}
+            >
+              <MenuItem value="">All Types</MenuItem>
+              <MenuItem value="text">Text</MenuItem>
+              <MenuItem value="pdf">PDF</MenuItem>
+              <MenuItem value="docx">DOCX</MenuItem>
+              <MenuItem value="csv">CSV</MenuItem>
+              <MenuItem value="json">JSON</MenuItem>
+              <MenuItem value="web_page">Web Page</MenuItem>
+            </Select>
+          </FormControl>
+        </Stack>
+      </Paper>
+
+      {/* Error State */}
+      {error && (
+        <Alert
+          severity="error"
+          sx={{ mb: 2.5 }}
+          action={
+            <Button color="inherit" size="small" onClick={fetchDocs}>
+              Retry
+            </Button>
+          }
+        >
+          {error}
+        </Alert>
+      )}
+
+      {/* Document Table */}
+      <Paper sx={{ overflow: 'hidden' }}>
+        <TableContainer>
+          <Table size="small">
+            <TableHead>
+              <TableRow>
+                <TableCell sx={{ fontWeight: 700, py: 1.5 }}>Source</TableCell>
+                <TableCell sx={{ fontWeight: 700 }}>Type</TableCell>
+                <TableCell sx={{ fontWeight: 700 }}>Status</TableCell>
+                <TableCell sx={{ fontWeight: 700 }}>Document ID</TableCell>
+                <TableCell align="right" sx={{ fontWeight: 700 }}>
+                  Actions
+                </TableCell>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {loading ? (
+                Array.from({ length: 4 }).map((_, i) => (
+                  <TableRow key={i}>
+                    <TableCell colSpan={5}>
+                      <Skeleton height={34} />
+                    </TableCell>
+                  </TableRow>
+                ))
+              ) : docs.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={5} sx={{ py: 6, textAlign: 'center' }}>
+                    <InsertDriveFileOutlinedIcon
+                      sx={{ fontSize: 40, color: 'text.secondary', mb: 1 }}
+                    />
+                    <Typography variant="subtitle1" fontWeight={600}>
+                      No documents found
+                    </Typography>
+                    <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+                      Upload a supported document (.pdf, .txt, .docx, .csv, .json) to populate the vector store.
+                    </Typography>
+                    <Button
+                      variant="contained"
+                      size="small"
+                      startIcon={<UploadFileOutlinedIcon />}
+                      onClick={() => setUploadOpen(true)}
+                    >
+                      Ingest Document
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              ) : (
+                docs.map((doc) => {
+                  const statusUpper = (doc.status || 'UNKNOWN').toUpperCase();
+                  return (
+                    <TableRow key={doc.id} hover>
+                      <TableCell sx={{ maxWidth: 360 }}>
+                        <Typography
+                          variant="body2"
+                          sx={{
+                            fontWeight: 600,
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap'
+                          }}
+                          title={doc.source}
+                        >
+                          {doc.source}
+                        </Typography>
+                      </TableCell>
+                      <TableCell>
+                        <Chip size="small" label={doc.source_type || 'file'} variant="outlined" />
+                      </TableCell>
+                      <TableCell>
+                        <Chip
+                          size="small"
+                          label={statusUpper}
+                          color={STATUS_COLOR[statusUpper] || 'default'}
+                        />
+                      </TableCell>
+                      <TableCell>
+                        <Typography
+                          variant="caption"
+                          sx={{ fontFamily: 'var(--font-mono)', color: 'text.secondary' }}
+                        >
+                          {doc.id}
+                        </Typography>
+                      </TableCell>
+                      <TableCell align="right">
+                        <Tooltip title="Inspect Chunks">
+                          <IconButton
+                            size="small"
+                            onClick={() => handleOpenChunks(doc)}
+                            aria-label={`Inspect chunks for ${doc.source}`}
+                          >
+                            <ViewAgendaOutlinedIcon fontSize="small" />
+                          </IconButton>
+                        </Tooltip>
+                        <Tooltip title="Delete Document">
+                          <IconButton
+                            size="small"
+                            color="error"
+                            onClick={() => setDeleteTarget(doc)}
+                            aria-label={`Delete ${doc.source}`}
+                          >
+                            <DeleteOutlineIcon fontSize="small" />
+                          </IconButton>
+                        </Tooltip>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })
+              )}
+            </TableBody>
+          </Table>
+        </TableContainer>
+        <TablePagination
+          component="div"
+          count={totalCount}
+          page={page}
+          onPageChange={(_, nextPage) => setPage(nextPage)}
+          rowsPerPage={rowsPerPage}
+          onRowsPerPageChange={(e) => {
+            setRowsPerPage(parseInt(e.target.value, 10));
+            setPage(0);
+          }}
+        />
+      </Paper>
+
+      {/* Chunk Inspector Drawer */}
+      <Drawer
+        anchor="right"
+        open={chunkDrawerOpen}
+        onClose={() => setChunkDrawerOpen(false)}
+        PaperProps={{ sx: { width: { xs: '100%', sm: 520 }, p: 3 } }}
+      >
+        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
+          <Box>
+            <Typography variant="h6">Embedding Chunks</Typography>
+            <Typography
+              variant="caption"
+              sx={{ fontFamily: 'var(--font-mono)', color: 'text.secondary' }}
+            >
+              {selectedDoc?.source} ({selectedDoc?.id})
+            </Typography>
+          </Box>
+          <IconButton onClick={() => setChunkDrawerOpen(false)} aria-label="Close chunk inspector">
+            <CloseIcon />
+          </IconButton>
+        </Box>
+        <Divider sx={{ mb: 2 }} />
+        {chunksLoading ? (
+          <Stack spacing={1.5}>
+            <Skeleton height={90} />
+            <Skeleton height={90} />
+            <Skeleton height={90} />
+          </Stack>
+        ) : chunksError ? (
+          <Alert severity="error">{chunksError}</Alert>
+        ) : chunks.length === 0 ? (
+          <Alert severity="info">No chunks found for this document.</Alert>
+        ) : (
+          <Stack spacing={1.75} sx={{ overflowY: 'auto', pr: 0.5 }}>
+            {chunks.map((chunk, idx) => (
+              <Paper key={chunk.chunk_id || chunk.id || idx} sx={{ p: 2 }}>
+                <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
+                  <Chip size="small" label={`Chunk #${idx + 1}`} variant="outlined" />
+                  <Typography
+                    variant="caption"
+                    sx={{ fontFamily: 'var(--font-mono)', color: 'text.secondary' }}
+                  >
+                    {(chunk.content || chunk.page_content || '').length} chars
+                  </Typography>
+                </Box>
+                <Typography
+                  variant="body2"
+                  sx={{
+                    whiteSpace: 'pre-wrap',
+                    wordBreak: 'break-word',
+                    fontFamily: 'var(--font-mono)',
+                    fontSize: '0.8rem'
+                  }}
+                >
+                  {chunk.content || chunk.page_content || JSON.stringify(chunk, null, 2)}
+                </Typography>
+              </Paper>
+            ))}
+          </Stack>
+        )}
+      </Drawer>
+
+      {/* Ingest Document Modal */}
+      <Dialog open={uploadOpen} onClose={() => setUploadOpen(false)} fullWidth maxWidth="sm">
+        <DialogTitle>Ingest Document to Knowledge Base</DialogTitle>
+        <DialogContent dividers>
+          {uploadError && (
+            <Alert severity="error" sx={{ mb: 2 }}>
+              {uploadError}
+            </Alert>
+          )}
+          <FormControl fullWidth size="small" sx={{ mb: 2.5 }}>
+            <InputLabel>Category</InputLabel>
+            <Select
+              label="Category"
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+            >
+              <MenuItem value="file">File Upload (.pdf, .txt, .docx, .csv, .json)</MenuItem>
+              <MenuItem value="web_page">Web Page URL</MenuItem>
+              <MenuItem value="confluence">Confluence Page URL</MenuItem>
+              <MenuItem value="knowledge_snippet">Knowledge Snippet</MenuItem>
+            </Select>
+          </FormControl>
+
+          {category === 'file' ? (
+            <Box
+              sx={{
+                border: '1px dashed',
+                borderColor: 'divider',
+                borderRadius: 2,
+                p: 3,
+                textAlign: 'center'
+              }}
+            >
+              <Button variant="outlined" component="label">
+                Choose File
+                <input
+                  type="file"
+                  hidden
+                  accept=".pdf,.txt,.docx,.csv,.json"
+                  onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
+                />
+              </Button>
+              <Typography variant="body2" color="text.secondary" sx={{ mt: 1.5 }}>
+                {selectedFile
+                  ? `Selected: ${selectedFile.name} (${Math.round(selectedFile.size / 1024)} KB)`
+                  : 'Supported formats: .pdf, .txt, .docx, .csv, .json'}
+              </Typography>
+            </Box>
+          ) : category === 'knowledge_snippet' ? (
+            <Stack spacing={2}>
+              <TextField
+                size="small"
+                label="Title"
+                value={snippetTitle}
+                onChange={(e) => setSnippetTitle(e.target.value)}
+                fullWidth
+              />
+              <TextField
+                size="small"
+                label="Content (max 2000 chars)"
+                value={snippetContent}
+                onChange={(e) => setSnippetContent(e.target.value)}
+                multiline
+                minRows={4}
+                fullWidth
+              />
+            </Stack>
+          ) : (
+            <TextField
+              size="small"
+              label="Document URL"
+              placeholder="https://..."
+              value={urlInput}
+              onChange={(e) => setUrlInput(e.target.value)}
+              fullWidth
+            />
+          )}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setUploadOpen(false)} disabled={uploading}>
+            Cancel
+          </Button>
+          <Button variant="contained" onClick={handleUploadSubmit} disabled={uploading}>
+            {uploading ? 'Uploading...' : 'Upload & Index'}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Delete Confirmation Modal */}
+      <Dialog open={Boolean(deleteTarget)} onClose={() => setDeleteTarget(null)} maxWidth="xs" fullWidth>
+        <DialogTitle>Delete Document</DialogTitle>
+        <DialogContent>
+          <Typography variant="body2">
+            Remove <strong>{deleteTarget?.source}</strong> and its vectors from Qdrant and Neo4j?
+          </Typography>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setDeleteTarget(null)} disabled={deleting}>
+            Cancel
+          </Button>
+          <Button color="error" variant="contained" onClick={handleConfirmDelete} disabled={deleting}>
+            {deleting ? 'Deleting...' : 'Delete'}
+          </Button>
+        </DialogActions>
+      </Dialog>
+    </Container>
+  );
+}
+
+export default KnowledgeBasePage;
