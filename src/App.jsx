@@ -4,6 +4,8 @@ import { useState, useEffect } from 'react';
 import { ThemeProvider } from './contexts/ThemeContext';
 import TopBar from './components/TopBar';
 import KnowledgeBasePage from './pages/KnowledgeBasePage';
+import PlaygroundPage from './pages/PlaygroundPage';
+import ApiSpecPage from './pages/ApiSpecPage';
 import LoginPage from './pages/LoginPage';
 
 function App() {
@@ -43,6 +45,8 @@ function App() {
           <Box component="main" sx={{ flexGrow: 1, overflow: 'auto' }}>
             <Routes>
               <Route path="/" element={<KnowledgeBasePage user={user} />} />
+              <Route path="/playground" element={<PlaygroundPage user={user} />} />
+              <Route path="/api-spec" element={<ApiSpecPage />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </Box>

@@ -8,9 +8,12 @@ import {
   Tooltip,
   Button,
   Chip,
+  Tabs,
+  Tab,
   Menu,
   MenuItem
 } from '@mui/material';
+import { useLocation, useNavigate } from 'react-router-dom';
 import LightModeIcon from '@mui/icons-material/LightMode';
 import DarkModeIcon from '@mui/icons-material/DarkMode';
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
@@ -23,6 +26,12 @@ const CHAT_UI_URL = import.meta.env.VITE_CHAT_UI_URL || 'http://127.0.0.1:5173';
 function TopBar({ user }) {
   const { isDarkMode, toggleTheme } = useTheme();
   const [anchorEl, setAnchorEl] = useState(null);
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  const currentTab = ['/playground', '/api-spec'].includes(location.pathname)
+    ? location.pathname
+    : '/';
 
   const handleLogout = () => {
     setAnchorEl(null);
@@ -77,6 +86,21 @@ function TopBar({ user }) {
             sx={{ ml: 1, display: { xs: 'none', sm: 'inline-flex' }, height: 22, fontSize: '0.72rem' }}
           />
         </Box>
+
+        <Tabs
+          value={currentTab}
+          onChange={(_, nextPath) => navigate(nextPath)}
+          textColor="primary"
+          indicatorColor="primary"
+          sx={{
+            minHeight: 40,
+            '& .MuiTab-root': { minHeight: 40, py: 0.5, px: 1.5, fontSize: '0.84rem', fontWeight: 600 }
+          }}
+        >
+          <Tab label="Corpus" value="/" />
+          <Tab label="Playground" value="/playground" />
+          <Tab label="API Spec" value="/api-spec" />
+        </Tabs>
 
         <Button
           component="a"
