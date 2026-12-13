@@ -61,6 +61,9 @@ const STATUS_COLOR = {
   QUARANTINED: 'error'
 };
 
+const supportsCronRefresh = (sourceType) =>
+  ['web_page', 'confluence'].includes((sourceType || '').toLowerCase());
+
 function formatApiError(err, fallback) {
   const detail = err?.response?.data?.detail;
   if (typeof detail === 'string') return detail;
@@ -265,7 +268,9 @@ function KnowledgeBasePage() {
         owner: metaOwner.trim() || null,
         tier: metaTier ? parseInt(metaTier, 10) : null,
         sensitivity: metaSensitivity || null,
-        refresh_cron: metaCron.trim() || null
+        refresh_cron: supportsCronRefresh(metaTarget.source_type)
+          ? metaCron.trim() || null
+          : null
       });
       setBanner({
         severity: 'success',
@@ -564,13 +569,22 @@ function KnowledgeBasePage() {
                         )}
                       </TableCell>
                       <TableCell>
-                        <Chip
-                          size="small"
-                          label={doc.refresh_cron || 'Manual'}
-                          color={doc.refresh_cron ? 'primary' : 'default'}
-                          variant="outlined"
-                          sx={{ fontFamily: doc.refresh_cron ? 'var(--font-mono)' : 'inherit' }}
-                        />
+                        {supportsCronRefresh(doc.source_type) ? (
+                          <Chip
+                            size="small"
+                            label={doc.refresh_cron || 'Manual'}
+                            color={doc.refresh_cron ? 'primary' : 'default'}
+                            variant="outlined"
+                            sx={{ fontFamily: doc.refresh_cron ? 'var(--font-mono)' : 'inherit' }}
+                          />
+                        ) : (
+                          <Chip
+                            size="small"
+                            label="Static (N/A)"
+                            variant="outlined"
+                            sx={{ color: 'text.disabled', borderColor: 'divider' }}
+                          />
+                        )}
                       </TableCell>
                       <TableCell>
                         <Typography
@@ -873,9 +887,18 @@ function KnowledgeBasePage() {
               <TextField
                 size="small"
                 label="Refresh Cron Schedule"
-                placeholder="e.g. 0 */6 * * * (leave empty for manual)"
-                helperText="Standard 5-field cron (e.g. '0 */6 * * *' every 6h, '0 2 * * *' daily 02:00)"
-                value={metaCron}
+                disabled={!supportsCronRefresh(metaTarget.source_type)}
+                placeholder={
+                  supportsCronRefresh(metaTarget.source_type)
+                    ? "e.g. 0 */6 * * * (leave empty for manual)"
+                    : "Not available for static files or snippets"
+                }
+                helperText={
+                  supportsCronRefresh(metaTarget.source_type)
+                    ? "Standard 5-field cron (e.g. '0 */6 * * *' every 6h, '0 2 * * *' daily 02:00)"
+                    : "Cron refresh is only supported for web_page and confluence sources."
+                }
+                value={supportsCronRefresh(metaTarget.source_type) ? metaCron : ''}
                 onChange={(e) => setMetaCron(e.target.value)}
                 fullWidth
                 InputProps={{ sx: { fontFamily: 'var(--font-mono)' } }}
