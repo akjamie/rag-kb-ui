@@ -36,6 +36,8 @@ import RefreshIcon from '@mui/icons-material/Refresh';
 import SearchIcon from '@mui/icons-material/Search';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import ViewAgendaOutlinedIcon from '@mui/icons-material/ViewAgendaOutlined';
+import SyncIcon from '@mui/icons-material/Sync';
+import TuneOutlinedIcon from '@mui/icons-material/TuneOutlined';
 import CloseIcon from '@mui/icons-material/Close';
 import InsertDriveFileOutlinedIcon from '@mui/icons-material/InsertDriveFileOutlined';
 import CheckCircleOutlineIcon from '@mui/icons-material/CheckCircleOutline';
@@ -45,7 +47,9 @@ import {
   getDocuments,
   uploadDocument,
   deleteDocument,
-  getDocumentChunks
+  getDocumentChunks,
+  refreshDocument,
+  updateDocumentMetadata
 } from '../services/api';
 
 const STATUS_COLOR = {
@@ -100,6 +104,15 @@ function KnowledgeBasePage() {
   // Delete dialog state
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
+
+  // Metadata & Cron dialog state
+  const [metaTarget, setMetaTarget] = useState(null);
+  const [metaOwner, setMetaOwner] = useState('');
+  const [metaTier, setMetaTier] = useState('');
+  const [metaSensitivity, setMetaSensitivity] = useState('internal');
+  const [metaCron, setMetaCron] = useState('');
+  const [savingMeta, setSavingMeta] = useState(false);
+  const [refreshingId, setRefreshingId] = useState(null);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -214,6 +227,59 @@ function KnowledgeBasePage() {
       });
     } finally {
       setDeleting(false);
+    }
+  };
+
+  const handleRefreshDoc = async (doc) => {
+    setRefreshingId(doc.id);
+    try {
+      const res = await refreshDocument(doc.id);
+      setBanner({
+        severity: 'success',
+        text: res?.message || `Queued "${doc.source}" for refresh.`
+      });
+      fetchDocs();
+    } catch (err) {
+      setBanner({
+        severity: 'error',
+        text: formatApiError(err, 'Failed to queue document refresh.')
+      });
+    } finally {
+      setRefreshingId(null);
+    }
+  };
+
+  const handleOpenMetadata = (doc) => {
+    setMetaTarget(doc);
+    setMetaOwner(doc.owner || '');
+    setMetaTier(doc.tier !== null && doc.tier !== undefined ? String(doc.tier) : '');
+    setMetaSensitivity(doc.sensitivity || 'internal');
+    setMetaCron(doc.refresh_cron || '');
+  };
+
+  const handleSaveMetadata = async () => {
+    if (!metaTarget) return;
+    setSavingMeta(true);
+    try {
+      await updateDocumentMetadata(metaTarget.id, {
+        owner: metaOwner.trim() || null,
+        tier: metaTier ? parseInt(metaTier, 10) : null,
+        sensitivity: metaSensitivity || null,
+        refresh_cron: metaCron.trim() || null
+      });
+      setBanner({
+        severity: 'success',
+        text: `Updated metadata & refresh schedule for "${metaTarget.source}".`
+      });
+      setMetaTarget(null);
+      fetchDocs();
+    } catch (err) {
+      setBanner({
+        severity: 'error',
+        text: formatApiError(err, 'Failed to update document metadata.')
+      });
+    } finally {
+      setSavingMeta(false);
     }
   };
 
@@ -406,7 +472,9 @@ function KnowledgeBasePage() {
                 <TableCell sx={{ fontWeight: 700, py: 1.5 }}>Source</TableCell>
                 <TableCell sx={{ fontWeight: 700 }}>Type</TableCell>
                 <TableCell sx={{ fontWeight: 700 }}>Status</TableCell>
-                <TableCell sx={{ fontWeight: 700 }}>Document ID</TableCell>
+                <TableCell sx={{ fontWeight: 700 }}>Governance</TableCell>
+                <TableCell sx={{ fontWeight: 700 }}>Refresh Cron</TableCell>
+                <TableCell sx={{ fontWeight: 700 }}>Modified</TableCell>
                 <TableCell align="right" sx={{ fontWeight: 700 }}>
                   Actions
                 </TableCell>
@@ -416,14 +484,14 @@ function KnowledgeBasePage() {
               {loading ? (
                 Array.from({ length: 4 }).map((_, i) => (
                   <TableRow key={i}>
-                    <TableCell colSpan={5}>
+                    <TableCell colSpan={7}>
                       <Skeleton height={34} />
                     </TableCell>
                   </TableRow>
                 ))
               ) : docs.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={5} sx={{ py: 6, textAlign: 'center' }}>
+                  <TableCell colSpan={7} sx={{ py: 6, textAlign: 'center' }}>
                     <InsertDriveFileOutlinedIcon
                       sx={{ fontSize: 40, color: 'text.secondary', mb: 1 }}
                     />
@@ -448,7 +516,7 @@ function KnowledgeBasePage() {
                   const statusUpper = (doc.status || 'UNKNOWN').toUpperCase();
                   return (
                     <TableRow key={doc.id} hover>
-                      <TableCell sx={{ maxWidth: 360 }}>
+                      <TableCell sx={{ maxWidth: 320 }}>
                         <Typography
                           variant="body2"
                           sx={{
@@ -460,6 +528,12 @@ function KnowledgeBasePage() {
                           title={doc.source}
                         >
                           {doc.source}
+                        </Typography>
+                        <Typography
+                          variant="caption"
+                          sx={{ fontFamily: 'var(--font-mono)', color: 'text.secondary', fontSize: '0.7rem' }}
+                        >
+                          {doc.id}
                         </Typography>
                       </TableCell>
                       <TableCell>
@@ -473,14 +547,59 @@ function KnowledgeBasePage() {
                         />
                       </TableCell>
                       <TableCell>
+                        <Stack direction="row" spacing={0.5} flexWrap="wrap">
+                          <Chip
+                            size="small"
+                            label={doc.tier ? `Tier ${doc.tier}` : 'Unassigned'}
+                            variant="outlined"
+                          />
+                          {doc.sensitivity && (
+                            <Chip size="small" label={doc.sensitivity} variant="outlined" />
+                          )}
+                        </Stack>
+                        {doc.owner && (
+                          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.25 }}>
+                            Owner: {doc.owner}
+                          </Typography>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        <Chip
+                          size="small"
+                          label={doc.refresh_cron || 'Manual'}
+                          color={doc.refresh_cron ? 'primary' : 'default'}
+                          variant="outlined"
+                          sx={{ fontFamily: doc.refresh_cron ? 'var(--font-mono)' : 'inherit' }}
+                        />
+                      </TableCell>
+                      <TableCell>
                         <Typography
                           variant="caption"
-                          sx={{ fontFamily: 'var(--font-mono)', color: 'text.secondary' }}
+                          sx={{ fontFamily: 'var(--font-mono)', color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}
                         >
-                          {doc.id}
+                          {doc.modified_at ? new Date(doc.modified_at).toLocaleString() : '—'}
                         </Typography>
                       </TableCell>
-                      <TableCell align="right">
+                      <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
+                        <Tooltip title="Metadata & Refresh Schedule">
+                          <IconButton
+                            size="small"
+                            onClick={() => handleOpenMetadata(doc)}
+                            aria-label={`Edit metadata for ${doc.source}`}
+                          >
+                            <TuneOutlinedIcon fontSize="small" />
+                          </IconButton>
+                        </Tooltip>
+                        <Tooltip title="Refresh / Re-index">
+                          <IconButton
+                            size="small"
+                            onClick={() => handleRefreshDoc(doc)}
+                            disabled={refreshingId === doc.id}
+                            aria-label={`Refresh ${doc.source}`}
+                          >
+                            <SyncIcon fontSize="small" />
+                          </IconButton>
+                        </Tooltip>
                         <Tooltip title="Inspect Chunks">
                           <IconButton
                             size="small"
@@ -688,6 +807,88 @@ function KnowledgeBasePage() {
           </Button>
           <Button color="error" variant="contained" onClick={handleConfirmDelete} disabled={deleting}>
             {deleting ? 'Deleting...' : 'Delete'}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Metadata & Refresh Schedule Modal */}
+      <Dialog open={Boolean(metaTarget)} onClose={() => setMetaTarget(null)} maxWidth="sm" fullWidth>
+        <DialogTitle>Document Metadata &amp; Refresh Schedule</DialogTitle>
+        <DialogContent dividers>
+          {metaTarget && (
+            <Stack spacing={2}>
+              <Paper sx={{ p: 1.5, bgcolor: 'background.default' }}>
+                <Typography variant="caption" color="text.secondary" sx={{ display: 'block', fontWeight: 700 }}>
+                  System Metadata
+                </Typography>
+                <Typography variant="caption" sx={{ fontFamily: 'var(--font-mono)', display: 'block', mt: 0.5 }}>
+                  ID: {metaTarget.id}
+                </Typography>
+                <Typography variant="caption" sx={{ fontFamily: 'var(--font-mono)', display: 'block', wordBreak: 'break-all' }}>
+                  Checksum: {metaTarget.checksum}
+                </Typography>
+                <Typography variant="caption" sx={{ fontFamily: 'var(--font-mono)', display: 'block' }}>
+                  Created: {metaTarget.created_at} ({metaTarget.created_by})
+                </Typography>
+                <Typography variant="caption" sx={{ fontFamily: 'var(--font-mono)', display: 'block' }}>
+                  Modified: {metaTarget.modified_at} ({metaTarget.modified_by})
+                </Typography>
+              </Paper>
+
+              <TextField
+                size="small"
+                label="Owner"
+                placeholder="e.g. platform-team"
+                value={metaOwner}
+                onChange={(e) => setMetaOwner(e.target.value)}
+                fullWidth
+              />
+              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
+                <FormControl size="small" fullWidth>
+                  <InputLabel>Tier</InputLabel>
+                  <Select
+                    label="Tier"
+                    value={metaTier}
+                    onChange={(e) => setMetaTier(e.target.value)}
+                  >
+                    <MenuItem value="">Unassigned</MenuItem>
+                    <MenuItem value="1">Tier 1 (Critical)</MenuItem>
+                    <MenuItem value="2">Tier 2 (Standard)</MenuItem>
+                    <MenuItem value="3">Tier 3 (Reference)</MenuItem>
+                  </Select>
+                </FormControl>
+                <FormControl size="small" fullWidth>
+                  <InputLabel>Sensitivity</InputLabel>
+                  <Select
+                    label="Sensitivity"
+                    value={metaSensitivity}
+                    onChange={(e) => setMetaSensitivity(e.target.value)}
+                  >
+                    <MenuItem value="public">Public</MenuItem>
+                    <MenuItem value="internal">Internal</MenuItem>
+                    <MenuItem value="confidential">Confidential</MenuItem>
+                  </Select>
+                </FormControl>
+              </Stack>
+              <TextField
+                size="small"
+                label="Refresh Cron Schedule"
+                placeholder="e.g. 0 */6 * * * (leave empty for manual)"
+                helperText="Standard 5-field cron (e.g. '0 */6 * * *' every 6h, '0 2 * * *' daily 02:00)"
+                value={metaCron}
+                onChange={(e) => setMetaCron(e.target.value)}
+                fullWidth
+                InputProps={{ sx: { fontFamily: 'var(--font-mono)' } }}
+              />
+            </Stack>
+          )}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setMetaTarget(null)} disabled={savingMeta}>
+            Cancel
+          </Button>
+          <Button variant="contained" onClick={handleSaveMetadata} disabled={savingMeta}>
+            {savingMeta ? 'Saving...' : 'Save Metadata'}
           </Button>
         </DialogActions>
       </Dialog>
