@@ -72,4 +72,29 @@ export const updateDocumentMetadata = async (logId, payload) => {
   return response.data;
 };
 
+export const searchKnowledgeBase = async (payload) => {
+  const response = await docLogApi.post('/embedding/search', payload);
+  return response.data;
+};
+
+export const getEvents = async ({
+  page = 1,
+  page_size = 20,
+  log_id = '',
+  level = '',
+  event_type = '',
+  days = 30
+} = {}) => {
+  const params = new URLSearchParams({
+    page: String(page),
+    page_size: String(page_size),
+    days: String(days)
+  });
+  if (log_id) params.append('log_id', log_id);
+  if (level) params.append('level', level);
+  if (event_type) params.append('event_type', event_type);
+  const response = await docLogApi.get(`/embedding/events?${params.toString()}`);
+  return response.data;
+};
+
 export default docLogApi;

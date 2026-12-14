@@ -18,6 +18,20 @@ const MONO = 'var(--font-mono)';
 
 const ENDPOINT_CATALOG = [
   {
+    method: 'POST',
+    path: '/embedding/search',
+    summary: 'Read-only retrieval search supporting hybrid (dense+sparse RRF), semantic, sparse, reranking, and label filters.',
+    params: 'JSON: { query, mode: "hybrid"|"semantic"|"sparse", top_k, rerank, min_score, filters: { labels, tier, sensitivity, source_type }, explain }',
+    example: 'curl -X POST -H "Content-Type: application/json" -d \'{"query":"Acme reranker","mode":"hybrid","top_k":5,"rerank":true}\' http://localhost:8001/embedding/search'
+  },
+  {
+    method: 'GET',
+    path: '/embedding/events',
+    summary: 'List structured KB ingestion/governance events (30-day retention).',
+    params: 'Query: page, page_size, log_id, level (INFO|WARNING|ERROR), event_type, days (1..30)',
+    example: 'curl "http://localhost:8001/embedding/events?page=1&page_size=20&days=30"'
+  },
+  {
     method: 'GET',
     path: '/embedding/docs',
     summary: 'List indexed documents with pagination, search (ID or source), status, and source_type filters.',

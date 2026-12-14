@@ -552,11 +552,30 @@ function KnowledgeBasePage() {
                         <Chip size="small" label={doc.source_type || 'file'} variant="outlined" />
                       </TableCell>
                       <TableCell>
-                        <Chip
-                          size="small"
-                          label={statusUpper}
-                          color={STATUS_COLOR[statusUpper] || 'default'}
-                        />
+                        <Tooltip title={doc.error_message || statusUpper}>
+                          <Chip
+                            size="small"
+                            label={statusUpper}
+                            color={STATUS_COLOR[statusUpper] || 'default'}
+                          />
+                        </Tooltip>
+                        {doc.error_message && (
+                          <Typography
+                            variant="caption"
+                            color="error"
+                            sx={{
+                              display: 'block',
+                              mt: 0.35,
+                              maxWidth: 180,
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                              whiteSpace: 'nowrap'
+                            }}
+                            title={doc.error_message}
+                          >
+                            {doc.error_message}
+                          </Typography>
+                        )}
                       </TableCell>
                       <TableCell>
                         <Stack direction="row" spacing={0.5} flexWrap="wrap" useFlexGap>

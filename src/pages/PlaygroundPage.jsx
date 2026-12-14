@@ -10,118 +10,65 @@ import {
   MenuItem,
   FormControl,
   InputLabel,
+  FormControlLabel,
+  Switch,
   Chip,
   Stack,
   Alert,
   Divider
 } from '@mui/material';
-import PlayArrowIcon from '@mui/icons-material/PlayArrow';
+import SearchIcon from '@mui/icons-material/Search';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
-import docLogApi from '../services/api';
+import { searchKnowledgeBase } from '../services/api';
 
 const MONO = 'var(--font-mono)';
 
-const PRESETS = [
-  {
-    id: 'list_docs',
-    label: 'List Documents (with search & filters)',
-    method: 'GET',
-    path: '/embedding/docs?page=1&page_size=10&search=',
-    body: ''
-  },
-  {
-    id: 'get_chunks',
-    label: 'Inspect Document Chunks',
-    method: 'GET',
-    path: '/embedding/docs/01M9QQM3HXPH9KQT3MQHQBTWKW/chunks?page=1&page_size=10',
-    body: ''
-  },
-  {
-    id: 'update_metadata',
-    label: 'Update Metadata & Cron Schedule',
-    method: 'PATCH',
-    path: '/embedding/docs/01M9QQM3HXPH9KQT3MQHQBTWKW/metadata',
-    body: JSON.stringify(
-      {
-        owner: 'platform-ai',
-        tier: 1,
-        sensitivity: 'internal',
-        refresh_cron: null
-      },
-      null,
-      2
-    )
-  },
-  {
-    id: 'refresh_doc',
-    label: 'Trigger Manual Refresh / Re-index',
-    method: 'POST',
-    path: '/embedding/docs/01M9QQM3HXPH9KQT3MQHQBTWKW/refresh',
-    body: '{}'
-  }
-];
-
-function PlaygroundPage({ user }) {
-  const [presetId, setPresetId] = useState('list_docs');
-  const [method, setMethod] = useState('GET');
-  const [path, setPath] = useState(PRESETS[0].path);
-  const [userIdHeader, setUserIdHeader] = useState(user?.id || 'admin');
-  const [bodyText, setBodyText] = useState('');
+function PlaygroundPage() {
+  const [query, setQuery] = useState('Which reranker model and Qdrant collection does Acme Inference use?');
+  const [mode, setMode] = useState('hybrid');
+  const [topK, setTopK] = useState(5);
+  const [minScore, setMinScore] = useState(0);
+  const [rerank, setRerank] = useState(true);
+  const [labelsInput, setLabelsInput] = useState('');
   const [running, setRunning] = useState(false);
   const [result, setResult] = useState(null);
+  const [error, setError] = useState(null);
+  const [showRawJson, setShowRawJson] = useState(false);
   const [copied, setCopied] = useState(false);
 
   const baseUrl = import.meta.env.VITE_DOC_LOG_API_URL || 'http://localhost:8001';
 
-  const handlePresetChange = (id) => {
-    setPresetId(id);
-    const found = PRESETS.find((p) => p.id === id);
-    if (found) {
-      setMethod(found.method);
-      setPath(found.path);
-      setBodyText(found.body);
-      setResult(null);
-    }
+  const parsedLabels = labelsInput
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  const requestPayload = {
+    query: query.trim(),
+    mode,
+    top_k: Number(topK) || 5,
+    rerank,
+    min_score: Number(minScore) || 0,
+    ...(parsedLabels.length > 0 ? { filters: { labels: parsedLabels } } : {}),
+    explain: true
   };
 
-  const curlSnippet = (() => {
-    const parts = [`curl -X ${method}`, `-H "X-User-Id: ${userIdHeader}"`];
-    if (['POST', 'PATCH', 'PUT'].includes(method) && bodyText.trim()) {
-      parts.push('-H "Content-Type: application/json"');
-      parts.push(`-d '${bodyText.replace(/\s+/g, ' ').trim()}'`);
-    }
-    parts.push(`"${baseUrl}${path}"`);
-    return parts.join(' \\\n  ');
-  })();
+  const curlSnippet = `curl -X POST \\\n  -H "Content-Type: application/json" \\\n  -d '${JSON.stringify(requestPayload)}' \\\n  "${baseUrl}/embedding/search"`;
 
-  const handleRun = async () => {
+  const handleRunSearch = async (e) => {
+    e?.preventDefault();
+    if (!query.trim()) {
+      setError('Search query must not be empty.');
+      return;
+    }
     setRunning(true);
-    setResult(null);
-    const started = performance.now();
+    setError(null);
     try {
-      let parsedBody;
-      if (['POST', 'PATCH', 'PUT'].includes(method) && bodyText.trim()) {
-        parsedBody = JSON.parse(bodyText);
-      }
-      const response = await docLogApi.request({
-        method,
-        url: path,
-        data: parsedBody,
-        headers: { 'X-User-Id': userIdHeader }
-      });
-      setResult({
-        ok: true,
-        status: response.status,
-        durationMs: Math.round(performance.now() - started),
-        data: response.data
-      });
+      const data = await searchKnowledgeBase(requestPayload);
+      setResult(data);
     } catch (err) {
-      setResult({
-        ok: false,
-        status: err?.response?.status || 'ERR',
-        durationMs: Math.round(performance.now() - started),
-        data: err?.response?.data || { error: err.message }
-      });
+      const detail = err?.response?.data?.detail;
+      setError(typeof detail === 'string' ? detail : err?.message || 'Search failed.');
     } finally {
       setRunning(false);
     }
@@ -136,79 +83,79 @@ function PlaygroundPage({ user }) {
   return (
     <Container maxWidth="xl" sx={{ py: 3.5 }}>
       <Box sx={{ mb: 3 }}>
-        <Typography variant="h5">KB API Playground</Typography>
+        <Stack direction="row" spacing={1.25} alignItems="center">
+          <Typography variant="h5">KB Retrieval Playground</Typography>
+          <Chip size="small" label="Read-Only" color="success" variant="outlined" />
+        </Stack>
         <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-          Test live requests against <code style={{ fontFamily: MONO }}>{baseUrl}</code> and copy ready-to-use <code style={{ fontFamily: MONO }}>curl</code> snippets.
+          Test read-only retrieval against <code style={{ fontFamily: MONO }}>{baseUrl}/embedding/search</code> using Hybrid, Semantic, or Sparse search with cross-encoder reranking and label filters.
         </Typography>
       </Box>
 
       <Box
         sx={{
           display: 'grid',
-          gridTemplateColumns: { xs: '1fr', lg: '1fr 1fr' },
+          gridTemplateColumns: { xs: '1fr', lg: '420px 1fr' },
           gap: 2.5,
           alignItems: 'start'
         }}
       >
-        {/* Request Builder */}
-        <Paper sx={{ p: 2.5 }}>
+        {/* Read-Only Search Controls */}
+        <Paper component="form" onSubmit={handleRunSearch} sx={{ p: 2.5 }}>
           <Stack spacing={2}>
+            <TextField
+              size="small"
+              label="Search Query"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              multiline
+              minRows={3}
+              fullWidth
+            />
+
             <FormControl size="small" fullWidth>
-              <InputLabel>Endpoint Preset</InputLabel>
-              <Select
-                label="Endpoint Preset"
-                value={presetId}
-                onChange={(e) => handlePresetChange(e.target.value)}
-              >
-                {PRESETS.map((p) => (
-                  <MenuItem key={p.id} value={p.id}>
-                    {p.label}
-                  </MenuItem>
-                ))}
+              <InputLabel>Retrieval Mode</InputLabel>
+              <Select label="Retrieval Mode" value={mode} onChange={(e) => setMode(e.target.value)}>
+                <MenuItem value="hybrid">Hybrid (Dense + Sparse RRF)</MenuItem>
+                <MenuItem value="semantic">Semantic (Dense bge-m3)</MenuItem>
+                <MenuItem value="sparse">Sparse (Keyword / Lexical)</MenuItem>
               </Select>
             </FormControl>
 
-            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.25}>
-              <FormControl size="small" sx={{ minWidth: 110 }}>
-                <InputLabel>Method</InputLabel>
-                <Select label="Method" value={method} onChange={(e) => setMethod(e.target.value)}>
-                  <MenuItem value="GET">GET</MenuItem>
-                  <MenuItem value="POST">POST</MenuItem>
-                  <MenuItem value="PATCH">PATCH</MenuItem>
-                  <MenuItem value="DELETE">DELETE</MenuItem>
-                </Select>
-              </FormControl>
+            <Stack direction="row" spacing={1.5}>
               <TextField
                 size="small"
-                label="Endpoint Path"
-                value={path}
-                onChange={(e) => setPath(e.target.value)}
+                label="Top K"
+                type="number"
+                inputProps={{ min: 1, max: 50 }}
+                value={topK}
+                onChange={(e) => setTopK(e.target.value)}
                 fullWidth
-                InputProps={{ sx: { fontFamily: MONO, fontSize: '0.82rem' } }}
+              />
+              <TextField
+                size="small"
+                label="Min Score"
+                type="number"
+                inputProps={{ min: 0, max: 1, step: 0.05 }}
+                value={minScore}
+                onChange={(e) => setMinScore(e.target.value)}
+                fullWidth
               />
             </Stack>
 
             <TextField
               size="small"
-              label="X-User-Id Header"
-              value={userIdHeader}
-              onChange={(e) => setUserIdHeader(e.target.value)}
+              label="Filter by Labels (comma-separated)"
+              placeholder="e.g. domain:rag, prod"
+              value={labelsInput}
+              onChange={(e) => setLabelsInput(e.target.value)}
               fullWidth
-              InputProps={{ sx: { fontFamily: MONO, fontSize: '0.82rem' } }}
             />
 
-            {['POST', 'PATCH', 'PUT'].includes(method) && (
-              <TextField
-                size="small"
-                label="JSON Request Body"
-                value={bodyText}
-                onChange={(e) => setBodyText(e.target.value)}
-                multiline
-                minRows={6}
-                fullWidth
-                InputProps={{ sx: { fontFamily: MONO, fontSize: '0.8rem' } }}
-              />
-            )}
+            <FormControlLabel
+              control={<Switch checked={rerank} onChange={(e) => setRerank(e.target.checked)} />}
+              label="Enable Cross-Encoder Reranking (bge-reranker-v2-m3)"
+            />
 
             <Stack direction="row" spacing={1.25} justifyContent="flex-end">
               <Button
@@ -220,19 +167,19 @@ function PlaygroundPage({ user }) {
                 {copied ? 'Copied curl' : 'Copy curl'}
               </Button>
               <Button
+                type="submit"
                 variant="contained"
-                startIcon={<PlayArrowIcon />}
-                onClick={handleRun}
+                startIcon={<SearchIcon />}
                 disabled={running}
               >
-                {running ? 'Sending...' : 'Send Request'}
+                {running ? 'Searching...' : 'Run Search'}
               </Button>
             </Stack>
 
             <Divider />
             <Box>
               <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 700, display: 'block', mb: 0.75 }}>
-                Generated curl
+                Read-Only curl
               </Typography>
               <Box
                 component="pre"
@@ -244,7 +191,7 @@ function PlaygroundPage({ user }) {
                   border: '1px solid',
                   borderColor: 'divider',
                   fontFamily: MONO,
-                  fontSize: '0.75rem',
+                  fontSize: '0.73rem',
                   whiteSpace: 'pre-wrap',
                   wordBreak: 'break-all'
                 }}
@@ -255,35 +202,40 @@ function PlaygroundPage({ user }) {
           </Stack>
         </Paper>
 
-        {/* Response Viewer */}
-        <Paper sx={{ p: 2.5, minHeight: 360 }}>
-          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
+        {/* Ranked Hits / Results Viewer */}
+        <Paper sx={{ p: 2.5, minHeight: 380 }}>
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 1, mb: 2 }}>
             <Typography variant="subtitle1" fontWeight={700}>
-              Response
+              Retrieval Results
             </Typography>
             {result && (
-              <Stack direction="row" spacing={1}>
-                <Chip
-                  size="small"
-                  label={`HTTP ${result.status}`}
-                  color={result.ok ? 'success' : 'error'}
-                  sx={{ fontFamily: MONO }}
-                />
+              <Stack direction="row" spacing={1} alignItems="center">
+                <Chip size="small" color="success" label={`${result.total_hits} hits`} sx={{ fontFamily: MONO }} />
+                <Chip size="small" variant="outlined" label={result.mode} sx={{ fontFamily: MONO }} />
                 <Chip
                   size="small"
                   variant="outlined"
-                  label={`${result.durationMs} ms`}
+                  label={`${result.timing_ms} ms`}
                   sx={{ fontFamily: MONO, fontVariantNumeric: 'tabular-nums' }}
                 />
+                <Button size="small" onClick={() => setShowRawJson((p) => !p)}>
+                  {showRawJson ? 'Cards' : 'Raw JSON'}
+                </Button>
               </Stack>
             )}
           </Box>
 
-          {!result ? (
-            <Alert severity="info" variant="outlined">
-              Select a preset or customize a path and click <strong>Send Request</strong> to inspect live KB API output.
+          {error && (
+            <Alert severity="error" sx={{ mb: 2 }}>
+              {error}
             </Alert>
-          ) : (
+          )}
+
+          {!result && !error ? (
+            <Alert severity="info" variant="outlined">
+              Choose a retrieval mode (<strong>Hybrid</strong>, <strong>Semantic</strong>, or <strong>Sparse</strong>) and click <strong>Run Search</strong> to inspect ranked chunks and scores.
+            </Alert>
+          ) : result && showRawJson ? (
             <Box
               component="pre"
               data-testid="playground-response"
@@ -298,13 +250,55 @@ function PlaygroundPage({ user }) {
                 fontSize: '0.76rem',
                 whiteSpace: 'pre-wrap',
                 overflowWrap: 'anywhere',
-                maxHeight: 480,
+                maxHeight: 520,
                 overflowY: 'auto'
               }}
             >
-              {JSON.stringify(result.data, null, 2)}
+              {JSON.stringify(result, null, 2)}
             </Box>
-          )}
+          ) : result && result.hits.length === 0 ? (
+            <Alert severity="warning" variant="outlined">
+              No chunks matched your query/filters. Try lowering Min Score or switching retrieval mode.
+            </Alert>
+          ) : result ? (
+            <Stack spacing={1.5} data-testid="playground-response">
+              {result.hits.map((hit, idx) => (
+                <Paper key={hit.chunk_id || idx} sx={{ p: 2, bgcolor: 'background.default' }}>
+                  <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 1, mb: 1 }}>
+                    <Stack direction="row" spacing={0.75} alignItems="center" flexWrap="wrap" useFlexGap>
+                      <Chip size="small" color="primary" label={`#${idx + 1}`} sx={{ fontFamily: MONO }} />
+                      <Typography variant="body2" fontWeight={700}>
+                        {hit.source || hit.doc_id}
+                      </Typography>
+                      {(hit.labels || []).map((lbl) => (
+                        <Chip key={lbl} size="small" label={lbl} variant="outlined" />
+                      ))}
+                    </Stack>
+                    <Stack direction="row" spacing={0.75}>
+                      <Chip
+                        size="small"
+                        label={`score: ${Number(hit.score).toFixed(3)}`}
+                        color="success"
+                        variant="outlined"
+                        sx={{ fontFamily: MONO, fontVariantNumeric: 'tabular-nums' }}
+                      />
+                      {hit.rerank_score !== null && hit.rerank_score !== undefined && (
+                        <Chip
+                          size="small"
+                          label={`rerank: ${Number(hit.rerank_score).toFixed(3)}`}
+                          variant="outlined"
+                          sx={{ fontFamily: MONO, fontVariantNumeric: 'tabular-nums' }}
+                        />
+                      )}
+                    </Stack>
+                  </Box>
+                  <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+                    {hit.content}
+                  </Typography>
+                </Paper>
+              ))}
+            </Stack>
+          ) : null}
         </Paper>
       </Box>
     </Container>

@@ -5,6 +5,7 @@ import { ThemeProvider } from './contexts/ThemeContext';
 import TopBar from './components/TopBar';
 import KnowledgeBasePage from './pages/KnowledgeBasePage';
 import PlaygroundPage from './pages/PlaygroundPage';
+import EventsPage from './pages/EventsPage';
 import ApiSpecPage from './pages/ApiSpecPage';
 import LoginPage from './pages/LoginPage';
 
@@ -46,6 +47,7 @@ function App() {
             <Routes>
               <Route path="/" element={<KnowledgeBasePage user={user} />} />
               <Route path="/playground" element={<PlaygroundPage user={user} />} />
+              <Route path="/events" element={<EventsPage />} />
               <Route path="/api-spec" element={<ApiSpecPage />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>

@@ -29,7 +29,7 @@ function TopBar({ user }) {
   const location = useLocation();
   const navigate = useNavigate();
 
-  const currentTab = ['/playground', '/api-spec'].includes(location.pathname)
+  const currentTab = ['/playground', '/events', '/api-spec'].includes(location.pathname)
     ? location.pathname
     : '/';
 
@@ -99,6 +99,7 @@ function TopBar({ user }) {
         >
           <Tab label="Corpus" value="/" />
           <Tab label="Playground" value="/playground" />
+          <Tab label="Events" value="/events" />
           <Tab label="API Spec" value="/api-spec" />
         </Tabs>
 
