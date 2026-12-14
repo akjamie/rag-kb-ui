@@ -114,6 +114,7 @@ function KnowledgeBasePage() {
   const [metaTier, setMetaTier] = useState('');
   const [metaSensitivity, setMetaSensitivity] = useState('internal');
   const [metaCron, setMetaCron] = useState('');
+  const [metaLabels, setMetaLabels] = useState('');
   const [savingMeta, setSavingMeta] = useState(false);
   const [refreshingId, setRefreshingId] = useState(null);
 
@@ -258,19 +259,25 @@ function KnowledgeBasePage() {
     setMetaTier(doc.tier !== null && doc.tier !== undefined ? String(doc.tier) : '');
     setMetaSensitivity(doc.sensitivity || 'internal');
     setMetaCron(doc.refresh_cron || '');
+    setMetaLabels(Array.isArray(doc.labels) ? doc.labels.join(', ') : '');
   };
 
   const handleSaveMetadata = async () => {
     if (!metaTarget) return;
     setSavingMeta(true);
     try {
+      const parsedLabels = metaLabels
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
       await updateDocumentMetadata(metaTarget.id, {
         owner: metaOwner.trim() || null,
         tier: metaTier ? parseInt(metaTier, 10) : null,
         sensitivity: metaSensitivity || null,
         refresh_cron: supportsCronRefresh(metaTarget.source_type)
           ? metaCron.trim() || null
-          : null
+          : null,
+        labels: parsedLabels
       });
       setBanner({
         severity: 'success',
@@ -477,7 +484,7 @@ function KnowledgeBasePage() {
                 <TableCell sx={{ fontWeight: 700, py: 1.5 }}>Source</TableCell>
                 <TableCell sx={{ fontWeight: 700 }}>Type</TableCell>
                 <TableCell sx={{ fontWeight: 700 }}>Status</TableCell>
-                <TableCell sx={{ fontWeight: 700 }}>Governance</TableCell>
+                <TableCell sx={{ fontWeight: 700 }}>Labels &amp; Metadata</TableCell>
                 <TableCell sx={{ fontWeight: 700 }}>Refresh Cron</TableCell>
                 <TableCell sx={{ fontWeight: 700 }}>Modified</TableCell>
                 <TableCell align="right" sx={{ fontWeight: 700 }}>
@@ -552,7 +559,7 @@ function KnowledgeBasePage() {
                         />
                       </TableCell>
                       <TableCell>
-                        <Stack direction="row" spacing={0.5} flexWrap="wrap">
+                        <Stack direction="row" spacing={0.5} flexWrap="wrap" useFlexGap>
                           <Chip
                             size="small"
                             label={doc.tier ? `Tier ${doc.tier}` : 'Unassigned'}
@@ -561,6 +568,16 @@ function KnowledgeBasePage() {
                           {doc.sensitivity && (
                             <Chip size="small" label={doc.sensitivity} variant="outlined" />
                           )}
+                          {Array.isArray(doc.labels) &&
+                            doc.labels.map((lbl) => (
+                              <Chip
+                                key={lbl}
+                                size="small"
+                                label={lbl}
+                                color="primary"
+                                variant="outlined"
+                              />
+                            ))}
                         </Stack>
                         {doc.owner && (
                           <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.25 }}>
@@ -884,6 +901,15 @@ function KnowledgeBasePage() {
                   </Select>
                 </FormControl>
               </Stack>
+              <TextField
+                size="small"
+                label="Labels / Tags"
+                placeholder="e.g. domain:rag, team:ai, prod"
+                helperText="Comma-separated labels for future filtering and integration"
+                value={metaLabels}
+                onChange={(e) => setMetaLabels(e.target.value)}
+                fullWidth
+              />
               <TextField
                 size="small"
                 label="Refresh Cron Schedule"
