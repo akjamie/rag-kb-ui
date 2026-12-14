@@ -1,5 +1,7 @@
 # Spec: Normalized Retrieval Scores & Document Details Drawer
 
+## ADDED Requirements
+
 ### Requirement: Normalized score display in Playground
 `PlaygroundPage.jsx` MUST display normalized `[0, 1]` scores and relevance percentages (`0%–100%`), with `Min score` input constrained to `[0, 1]`.
 
