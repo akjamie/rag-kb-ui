@@ -1,0 +1,9 @@
+schema: agentic-repo-change
+created: 2026-12-14
+requirement: "display normalized retrieval scores and document details drawer"
+grillMode: "none"
+changeType: "change"
+workflowMode: "spec-first"
+governanceMode: "auto"
+level: "L2"
+levelReason: "Touches Graphify AST architectural hub: src/services/api.js (24 inbound refs)"
