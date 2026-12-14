@@ -7,5 +7,5 @@ workflowMode: "spec-first"
 governanceMode: "auto"
 level: "L2"
 levelReason: "Touches Graphify AST architectural hub: src/services/api.js (24 inbound refs)"
-specSha: c0b2e70df37eec141b4eb4d76345d3f03aa1b3f9
+specSha: 8b27d9b42466dc6b3519e2081a481d58dabd2ada
 status: ready_for_impl
