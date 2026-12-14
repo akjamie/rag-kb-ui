@@ -73,7 +73,8 @@ function formatApiError(err, fallback) {
   return err?.message || fallback;
 }
 
-function KnowledgeBasePage() {
+function KnowledgeBasePage({ user }) {
+  const isAdmin = (user?.role || 'admin') === 'admin';
   const [docs, setDocs] = useState([]);
   const [totalCount, setTotalCount] = useState(0);
   const [page, setPage] = useState(0);
@@ -318,9 +319,9 @@ function KnowledgeBasePage() {
         }}
       >
         <Box>
-          <Typography variant="h5">Document Corpus &amp; Indexing</Typography>
+          <Typography variant="h5">Document corpus</Typography>
           <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-            Ingest, inspect embedding chunks, and govern vector records stored in Qdrant &amp; Neo4j.
+            Ingest, inspect and manage the documents in your knowledge base.
           </Typography>
         </Box>
         <Stack direction="row" spacing={1.25}>
@@ -333,16 +334,21 @@ function KnowledgeBasePage() {
           >
             Refresh
           </Button>
-          <Button
-            variant="contained"
-            startIcon={<UploadFileOutlinedIcon />}
-            onClick={() => {
-              setUploadError(null);
-              setUploadOpen(true);
-            }}
-          >
-            Ingest Document
-          </Button>
+          <Tooltip title={isAdmin ? '' : 'Admin role required'}>
+            <span>
+              <Button
+                variant="contained"
+                startIcon={<UploadFileOutlinedIcon />}
+                disabled={!isAdmin}
+                onClick={() => {
+                  setUploadError(null);
+                  setUploadOpen(true);
+                }}
+              >
+                + Ingest document
+              </Button>
+            </span>
+          </Tooltip>
         </Stack>
       </Box>
 
@@ -654,24 +660,29 @@ function KnowledgeBasePage() {
                         </Typography>
                       </TableCell>
                       <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
-                        <Tooltip title="Metadata & Refresh Schedule">
-                          <IconButton
-                            size="small"
-                            onClick={() => handleOpenMetadata(doc)}
-                            aria-label={`Edit metadata for ${doc.source}`}
-                          >
-                            <TuneOutlinedIcon fontSize="small" />
-                          </IconButton>
+                        <Tooltip title={isAdmin ? 'Metadata & Refresh Schedule' : 'Admin role required'}>
+                          <span>
+                            <IconButton
+                              size="small"
+                              disabled={!isAdmin}
+                              onClick={() => handleOpenMetadata(doc)}
+                              aria-label={`Edit metadata for ${doc.source}`}
+                            >
+                              <TuneOutlinedIcon fontSize="small" />
+                            </IconButton>
+                          </span>
                         </Tooltip>
-                        <Tooltip title="Refresh / Re-index">
-                          <IconButton
-                            size="small"
-                            onClick={() => handleRefreshDoc(doc)}
-                            disabled={refreshingId === doc.id}
-                            aria-label={`Refresh ${doc.source}`}
-                          >
-                            <SyncIcon fontSize="small" />
-                          </IconButton>
+                        <Tooltip title={isAdmin ? 'Refresh / Re-index' : 'Admin role required'}>
+                          <span>
+                            <IconButton
+                              size="small"
+                              onClick={() => handleRefreshDoc(doc)}
+                              disabled={!isAdmin || refreshingId === doc.id}
+                              aria-label={`Refresh ${doc.source}`}
+                            >
+                              <SyncIcon fontSize="small" />
+                            </IconButton>
+                          </span>
                         </Tooltip>
                         <Tooltip title="Inspect Chunks">
                           <IconButton
@@ -682,18 +693,21 @@ function KnowledgeBasePage() {
                             <ViewAgendaOutlinedIcon fontSize="small" />
                           </IconButton>
                         </Tooltip>
-                        <Tooltip title="Delete Document">
-                          <IconButton
-                            size="small"
-                            color="error"
-                            onClick={() => {
-                              setDeleteError(null);
-                              setDeleteTarget(doc);
-                            }}
-                            aria-label={`Delete ${doc.source}`}
-                          >
-                            <DeleteOutlineIcon fontSize="small" />
-                          </IconButton>
+                        <Tooltip title={isAdmin ? 'Delete Document' : 'Admin role required'}>
+                          <span>
+                            <IconButton
+                              size="small"
+                              color="error"
+                              disabled={!isAdmin}
+                              onClick={() => {
+                                setDeleteError(null);
+                                setDeleteTarget(doc);
+                              }}
+                              aria-label={`Delete ${doc.source}`}
+                            >
+                              <DeleteOutlineIcon fontSize="small" />
+                            </IconButton>
+                          </span>
                         </Tooltip>
                       </TableCell>
                     </TableRow>

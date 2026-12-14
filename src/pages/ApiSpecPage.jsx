@@ -125,9 +125,9 @@ function ApiSpecPage() {
         }}
       >
         <Box>
-          <Typography variant="h5">Knowledge Base API Specification</Typography>
+          <Typography variant="h5">API specification</Typography>
           <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-            Integration contract for external pipelines, ingestion jobs, and governance automation.
+            Integration contract for pipelines, ingestion jobs, and metadata automation.
           </Typography>
         </Box>
         <Stack direction="row" spacing={1.25}>

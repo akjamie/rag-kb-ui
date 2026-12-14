@@ -30,8 +30,16 @@ docLogApi.interceptors.request.use((config) => {
   if (user?.id) {
     config.headers['X-User-Id'] = user.id;
   }
+  if (user?.role) {
+    config.headers['X-User-Role'] = user.role;
+  }
   return config;
 });
+
+export const getAuthConfig = async () => {
+  const response = await docLogApi.get('/auth/config');
+  return response.data;
+};
 
 export const getDocuments = async ({ page = 1, page_size = 10, search = '', status = '', source_type = '' } = {}) => {
   const params = new URLSearchParams({ page: String(page), page_size: String(page_size) });

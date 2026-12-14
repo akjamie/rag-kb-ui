@@ -35,7 +35,7 @@ function EventsPage() {
   const [events, setEvents] = useState([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(0);
-  const [rowsPerPage, setRowsPerPage] = useState(20);
+  const [rowsPerPage, setRowsPerPage] = useState(10);
   const [levelFilter, setLevelFilter] = useState('');
   const [eventTypeFilter, setEventTypeFilter] = useState('');
   const [logIdFilter, setLogIdFilter] = useState('');
@@ -87,11 +87,11 @@ function EventsPage() {
       >
         <Box>
           <Stack direction="row" spacing={1.25} alignItems="center">
-            <Typography variant="h5">KB Ingestion &amp; Governance Events</Typography>
+            <Typography variant="h5">KB events</Typography>
             <Chip size="small" label="30-day retention" color="primary" variant="outlined" />
           </Stack>
           <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-            Structured lifecycle events (ingest queued, completed, failed, quarantined, refresh, metadata updates).
+            Track ingestion, refresh, and metadata activity across your knowledge base.
           </Typography>
         </Box>
         <Button

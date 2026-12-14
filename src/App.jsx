@@ -3,6 +3,7 @@ import { Box } from '@mui/material';
 import { useState, useEffect } from 'react';
 import { ThemeProvider } from './contexts/ThemeContext';
 import TopBar from './components/TopBar';
+import StudioSidebar from './components/StudioSidebar';
 import KnowledgeBasePage from './pages/KnowledgeBasePage';
 import PlaygroundPage from './pages/PlaygroundPage';
 import EventsPage from './pages/EventsPage';
@@ -41,16 +42,19 @@ function App() {
   return (
     <ThemeProvider>
       <BrowserRouter>
-        <Box sx={{ display: 'flex', flexDirection: 'column', minHeight: '100vh', bgcolor: 'background.default' }}>
-          <TopBar user={user} />
-          <Box component="main" sx={{ flexGrow: 1, overflow: 'auto' }}>
-            <Routes>
-              <Route path="/" element={<KnowledgeBasePage user={user} />} />
-              <Route path="/playground" element={<PlaygroundPage user={user} />} />
-              <Route path="/events" element={<EventsPage />} />
-              <Route path="/api-spec" element={<ApiSpecPage />} />
-              <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
+        <Box sx={{ display: 'flex', minHeight: '100vh', bgcolor: 'background.default' }}>
+          <StudioSidebar user={user} />
+          <Box sx={{ display: 'flex', flexDirection: 'column', flexGrow: 1, minWidth: 0 }}>
+            <TopBar />
+            <Box component="main" sx={{ flexGrow: 1, overflow: 'auto' }}>
+              <Routes>
+                <Route path="/" element={<KnowledgeBasePage user={user} />} />
+                <Route path="/playground" element={<PlaygroundPage user={user} />} />
+                <Route path="/events" element={<EventsPage />} />
+                <Route path="/api-spec" element={<ApiSpecPage />} />
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Routes>
+            </Box>
           </Box>
         </Box>
       </BrowserRouter>

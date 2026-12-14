@@ -7,9 +7,7 @@ const ThemeContext = createContext(null);
 export function ThemeProvider({ children }) {
   const [isDarkMode, setIsDarkMode] = useState(() => {
     const savedTheme = localStorage.getItem('theme');
-    return savedTheme
-      ? savedTheme === 'dark'
-      : window.matchMedia('(prefers-color-scheme: dark)').matches;
+    return savedTheme === 'dark';
   });
 
   useEffect(() => {
@@ -19,7 +17,7 @@ export function ThemeProvider({ children }) {
   const theme = createTheme({
     typography: {
       fontFamily: '"Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
-      h5: { fontWeight: 700, letterSpacing: '-0.025em' },
+      h5: { fontWeight: 700, letterSpacing: '-0.025em', fontSize: '1.5rem' },
       h6: { fontWeight: 600, letterSpacing: '-0.02em' },
       body1: { fontSize: '0.9375rem', lineHeight: 1.6 },
       body2: { fontSize: '0.875rem', lineHeight: 1.5 },
@@ -31,21 +29,21 @@ export function ThemeProvider({ children }) {
     palette: {
       mode: isDarkMode ? 'dark' : 'light',
       primary: {
-        main: isDarkMode ? '#14b8a6' : '#0f766e',
-        dark: '#0d9488',
+        main: isDarkMode ? '#14b8a6' : '#0E7C66',
+        dark: '#0B6654',
         light: '#5eead4'
       },
       secondary: {
         main: '#6366f1'
       },
       background: {
-        default: isDarkMode ? '#0b1120' : '#f8fafc',
-        paper: isDarkMode ? '#111827' : '#ffffff'
+        default: isDarkMode ? '#0b1120' : '#FAFAFA',
+        paper: isDarkMode ? '#111827' : '#FFFFFF'
       },
-      divider: isDarkMode ? 'rgba(148, 163, 184, 0.14)' : 'rgba(15, 23, 42, 0.08)',
+      divider: isDarkMode ? 'rgba(148, 163, 184, 0.14)' : '#E5E7EB',
       text: {
-        primary: isDarkMode ? '#f1f5f9' : '#0f172a',
-        secondary: isDarkMode ? '#94a3b8' : '#475569'
+        primary: isDarkMode ? '#f1f5f9' : '#111827',
+        secondary: isDarkMode ? '#94a3b8' : '#6B7280'
       }
     },
     components: {
