@@ -37,9 +37,16 @@ function EventsPage() {
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(20);
   const [levelFilter, setLevelFilter] = useState('');
+  const [eventTypeFilter, setEventTypeFilter] = useState('');
   const [logIdFilter, setLogIdFilter] = useState('');
+  const [debouncedLogId, setDebouncedLogId] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedLogId(logIdFilter.trim()), 300);
+    return () => clearTimeout(t);
+  }, [logIdFilter]);
 
   const fetchEvents = useCallback(async () => {
     setLoading(true);
@@ -49,7 +56,8 @@ function EventsPage() {
         page: page + 1,
         page_size: rowsPerPage,
         level: levelFilter,
-        log_id: logIdFilter.trim(),
+        event_type: eventTypeFilter,
+        log_id: debouncedLogId,
         days: 30
       });
       setEvents(data.items || []);
@@ -59,7 +67,7 @@ function EventsPage() {
     } finally {
       setLoading(false);
     }
-  }, [page, rowsPerPage, levelFilter, logIdFilter]);
+  }, [page, rowsPerPage, levelFilter, eventTypeFilter, debouncedLogId]);
 
   useEffect(() => {
     fetchEvents();
@@ -83,7 +91,7 @@ function EventsPage() {
             <Chip size="small" label="30-day retention" color="primary" variant="outlined" />
           </Stack>
           <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-            Structured lifecycle events (`INGEST_QUEUED`, `INGEST_COMPLETED`, `INGEST_FAILED`, `INGEST_QUARANTINED`, `REFRESH_QUEUED`, `METADATA_UPDATED`).
+            Structured lifecycle events (ingest queued, completed, failed, quarantined, refresh, metadata updates).
           </Typography>
         </Box>
         <Button
@@ -111,6 +119,25 @@ function EventsPage() {
             sx={{ flexGrow: 1 }}
             InputProps={{ sx: { fontFamily: 'var(--font-mono)' } }}
           />
+          <FormControl size="small" sx={{ minWidth: 180 }}>
+            <InputLabel>Event Type</InputLabel>
+            <Select
+              label="Event Type"
+              value={eventTypeFilter}
+              onChange={(e) => {
+                setPage(0);
+                setEventTypeFilter(e.target.value);
+              }}
+            >
+              <MenuItem value="">All Events</MenuItem>
+              <MenuItem value="INGEST_QUEUED">INGEST_QUEUED</MenuItem>
+              <MenuItem value="INGEST_COMPLETED">INGEST_COMPLETED</MenuItem>
+              <MenuItem value="INGEST_FAILED">INGEST_FAILED</MenuItem>
+              <MenuItem value="INGEST_QUARANTINED">INGEST_QUARANTINED</MenuItem>
+              <MenuItem value="REFRESH_QUEUED">REFRESH_QUEUED</MenuItem>
+              <MenuItem value="METADATA_UPDATED">METADATA_UPDATED</MenuItem>
+            </Select>
+          </FormControl>
           <FormControl size="small" sx={{ minWidth: 160 }}>
             <InputLabel>Level</InputLabel>
             <Select
@@ -131,7 +158,15 @@ function EventsPage() {
       </Paper>
 
       {error && (
-        <Alert severity="error" sx={{ mb: 2.5 }}>
+        <Alert
+          severity="error"
+          sx={{ mb: 2.5 }}
+          action={
+            <Button color="inherit" size="small" onClick={fetchEvents}>
+              Retry
+            </Button>
+          }
+        >
           {typeof error === 'string' ? error : JSON.stringify(error)}
         </Alert>
       )}

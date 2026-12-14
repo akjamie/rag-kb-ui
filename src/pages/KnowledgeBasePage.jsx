@@ -107,6 +107,7 @@ function KnowledgeBasePage() {
   // Delete dialog state
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState(null);
 
   // Metadata & Cron dialog state
   const [metaTarget, setMetaTarget] = useState(null);
@@ -116,6 +117,7 @@ function KnowledgeBasePage() {
   const [metaCron, setMetaCron] = useState('');
   const [metaLabels, setMetaLabels] = useState('');
   const [savingMeta, setSavingMeta] = useState(false);
+  const [metaError, setMetaError] = useState(null);
   const [refreshingId, setRefreshingId] = useState(null);
 
   useEffect(() => {
@@ -216,6 +218,7 @@ function KnowledgeBasePage() {
   const handleConfirmDelete = async () => {
     if (!deleteTarget) return;
     setDeleting(true);
+    setDeleteError(null);
     try {
       await deleteDocument(deleteTarget.id);
       setBanner({
@@ -225,10 +228,7 @@ function KnowledgeBasePage() {
       setDeleteTarget(null);
       fetchDocs();
     } catch (err) {
-      setBanner({
-        severity: 'error',
-        text: formatApiError(err, 'Failed to delete document.')
-      });
+      setDeleteError(formatApiError(err, 'Failed to delete document.'));
     } finally {
       setDeleting(false);
     }
@@ -255,6 +255,7 @@ function KnowledgeBasePage() {
 
   const handleOpenMetadata = (doc) => {
     setMetaTarget(doc);
+    setMetaError(null);
     setMetaOwner(doc.owner || '');
     setMetaTier(doc.tier !== null && doc.tier !== undefined ? String(doc.tier) : '');
     setMetaSensitivity(doc.sensitivity || 'internal');
@@ -265,6 +266,7 @@ function KnowledgeBasePage() {
   const handleSaveMetadata = async () => {
     if (!metaTarget) return;
     setSavingMeta(true);
+    setMetaError(null);
     try {
       const parsedLabels = metaLabels
         .split(',')
@@ -286,10 +288,7 @@ function KnowledgeBasePage() {
       setMetaTarget(null);
       fetchDocs();
     } catch (err) {
-      setBanner({
-        severity: 'error',
-        text: formatApiError(err, 'Failed to update document metadata.')
-      });
+      setMetaError(formatApiError(err, 'Failed to update document metadata.'));
     } finally {
       setSavingMeta(false);
     }
@@ -374,12 +373,12 @@ function KnowledgeBasePage() {
             icon: <CheckCircleOutlineIcon color="success" fontSize="small" />
           },
           {
-            label: 'Pending / Processing',
+            label: 'Pending (Page)',
             value: pendingCount,
             icon: <HourglassEmptyIcon color="warning" fontSize="small" />
           },
           {
-            label: 'Failed / Quarantined',
+            label: 'Failed / Quarantined (Page)',
             value: failedCount,
             icon: <ErrorOutlineIcon color="error" fontSize="small" />
           }
@@ -433,7 +432,9 @@ function KnowledgeBasePage() {
             >
               <MenuItem value="">All Statuses</MenuItem>
               <MenuItem value="COMPLETED">Completed</MenuItem>
+              <MenuItem value="INDEXED">Indexed</MenuItem>
               <MenuItem value="PENDING">Pending</MenuItem>
+              <MenuItem value="PROCESSING">Processing</MenuItem>
               <MenuItem value="FAILED">Failed</MenuItem>
               <MenuItem value="QUARANTINED">Quarantined</MenuItem>
             </Select>
@@ -455,6 +456,8 @@ function KnowledgeBasePage() {
               <MenuItem value="csv">CSV</MenuItem>
               <MenuItem value="json">JSON</MenuItem>
               <MenuItem value="web_page">Web Page</MenuItem>
+              <MenuItem value="confluence">Confluence</MenuItem>
+              <MenuItem value="knowledge_snippet">Snippet</MenuItem>
             </Select>
           </FormControl>
         </Stack>
@@ -511,16 +514,36 @@ function KnowledgeBasePage() {
                       No documents found
                     </Typography>
                     <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-                      Upload a supported document (.pdf, .txt, .docx, .csv, .json) to populate the vector store.
+                      {search || statusFilter || sourceTypeFilter
+                        ? 'No documents match your active search or filters.'
+                        : 'Upload a supported document (.pdf, .txt, .docx, .csv, .json) to populate the vector store.'}
                     </Typography>
-                    <Button
-                      variant="contained"
-                      size="small"
-                      startIcon={<UploadFileOutlinedIcon />}
-                      onClick={() => setUploadOpen(true)}
-                    >
-                      Ingest Document
-                    </Button>
+                    {search || statusFilter || sourceTypeFilter ? (
+                      <Button
+                        variant="outlined"
+                        size="small"
+                        onClick={() => {
+                          setSearch('');
+                          setStatusFilter('');
+                          setSourceTypeFilter('');
+                          setPage(0);
+                        }}
+                      >
+                        Clear filters
+                      </Button>
+                    ) : (
+                      <Button
+                        variant="contained"
+                        size="small"
+                        startIcon={<UploadFileOutlinedIcon />}
+                        onClick={() => {
+                          setUploadError(null);
+                          setUploadOpen(true);
+                        }}
+                      >
+                        Ingest Document
+                      </Button>
+                    )}
                   </TableCell>
                 </TableRow>
               ) : (
@@ -663,7 +686,10 @@ function KnowledgeBasePage() {
                           <IconButton
                             size="small"
                             color="error"
-                            onClick={() => setDeleteTarget(doc)}
+                            onClick={() => {
+                              setDeleteError(null);
+                              setDeleteTarget(doc);
+                            }}
                             aria-label={`Delete ${doc.source}`}
                           >
                             <DeleteOutlineIcon fontSize="small" />
@@ -817,6 +843,8 @@ function KnowledgeBasePage() {
                 label="Content (max 2000 chars)"
                 value={snippetContent}
                 onChange={(e) => setSnippetContent(e.target.value)}
+                inputProps={{ maxLength: 2000 }}
+                helperText={`${snippetContent.length} / 2000 characters`}
                 multiline
                 minRows={4}
                 fullWidth
@@ -847,6 +875,11 @@ function KnowledgeBasePage() {
       <Dialog open={Boolean(deleteTarget)} onClose={() => setDeleteTarget(null)} maxWidth="xs" fullWidth>
         <DialogTitle>Delete Document</DialogTitle>
         <DialogContent>
+          {deleteError && (
+            <Alert severity="error" sx={{ mb: 1.5 }}>
+              {deleteError}
+            </Alert>
+          )}
           <Typography variant="body2">
             Remove <strong>{deleteTarget?.source}</strong> and its vectors from Qdrant and Neo4j?
           </Typography>
@@ -865,6 +898,11 @@ function KnowledgeBasePage() {
       <Dialog open={Boolean(metaTarget)} onClose={() => setMetaTarget(null)} maxWidth="sm" fullWidth>
         <DialogTitle>Document Metadata &amp; Refresh Schedule</DialogTitle>
         <DialogContent dividers>
+          {metaError && (
+            <Alert severity="error" sx={{ mb: 2 }}>
+              {metaError}
+            </Alert>
+          )}
           {metaTarget && (
             <Stack spacing={2}>
               <Paper sx={{ p: 1.5, bgcolor: 'background.default' }}>
@@ -924,7 +962,7 @@ function KnowledgeBasePage() {
                 size="small"
                 label="Labels / Tags"
                 placeholder="e.g. domain:rag, team:ai, prod"
-                helperText="Comma-separated labels for future filtering and integration"
+                helperText="Comma-separated labels for search filtering and integration"
                 value={metaLabels}
                 onChange={(e) => setMetaLabels(e.target.value)}
                 fullWidth

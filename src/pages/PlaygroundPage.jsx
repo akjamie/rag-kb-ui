@@ -15,7 +15,8 @@ import {
   Chip,
   Stack,
   Alert,
-  Divider
+  Divider,
+  Skeleton
 } from '@mui/material';
 import SearchIcon from '@mui/icons-material/Search';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
@@ -231,10 +232,15 @@ function PlaygroundPage() {
             </Alert>
           )}
 
-          {!result && !error ? (
+          {!result && !error && !running ? (
             <Alert severity="info" variant="outlined">
               Choose a retrieval mode (<strong>Hybrid</strong>, <strong>Semantic</strong>, or <strong>Sparse</strong>) and click <strong>Run Search</strong> to inspect ranked chunks and scores.
             </Alert>
+          ) : running ? (
+            <Stack spacing={1.5}>
+              <Skeleton variant="rounded" height={96} />
+              <Skeleton variant="rounded" height={96} />
+            </Stack>
           ) : result && showRawJson ? (
             <Box
               component="pre"
