@@ -67,6 +67,11 @@ export const getDocumentChunks = async (logId) => {
   return response.data;
 };
 
+export const getDocumentDetails = async (logId) => {
+  const response = await docLogApi.get(`/embedding/docs/${encodeURIComponent(logId)}/details`);
+  return response.data;
+};
+
 export const refreshDocument = async (logId) => {
   const response = await docLogApi.post(`/embedding/docs/${encodeURIComponent(logId)}/refresh`);
   return response.data;

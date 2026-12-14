@@ -47,8 +47,7 @@ import {
   getDocuments,
   uploadDocument,
   deleteDocument,
-  getDocumentChunks,
-  refreshDocument,
+  getDocumentDetails,
   updateDocumentMetadata
 } from '../services/api';
 
@@ -153,18 +152,17 @@ function KnowledgeBasePage({ user }) {
     fetchDocs();
   }, [fetchDocs]);
 
-  const handleOpenChunks = async (doc) => {
+  const handleOpenDetails = async (doc) => {
     setSelectedDoc(doc);
     setChunkDrawerOpen(true);
     setChunks([]);
     setChunksError(null);
     setChunksLoading(true);
     try {
-      const data = await getDocumentChunks(doc.id);
-      const list = Array.isArray(data) ? data : data.chunks || data.items || [];
-      setChunks(list);
+      const data = await getDocumentDetails(doc.id);
+      setChunks(data);
     } catch (err) {
-      setChunksError(formatApiError(err, 'Failed to load document chunks.'));
+      setChunksError(formatApiError(err, 'Failed to load document details.'));
     } finally {
       setChunksLoading(false);
     }
@@ -672,23 +670,11 @@ function KnowledgeBasePage({ user }) {
                             </IconButton>
                           </span>
                         </Tooltip>
-                        <Tooltip title={isAdmin ? 'Refresh / Re-index' : 'Admin role required'}>
-                          <span>
-                            <IconButton
-                              size="small"
-                              onClick={() => handleRefreshDoc(doc)}
-                              disabled={!isAdmin || refreshingId === doc.id}
-                              aria-label={`Refresh ${doc.source}`}
-                            >
-                              <SyncIcon fontSize="small" />
-                            </IconButton>
-                          </span>
-                        </Tooltip>
-                        <Tooltip title="Inspect Chunks">
+                        <Tooltip title="Document Details">
                           <IconButton
                             size="small"
-                            onClick={() => handleOpenChunks(doc)}
-                            aria-label={`Inspect chunks for ${doc.source}`}
+                            onClick={() => handleOpenDetails(doc)}
+                            aria-label={`Document details for ${doc.source}`}
                           >
                             <ViewAgendaOutlinedIcon fontSize="small" />
                           </IconButton>
@@ -730,7 +716,7 @@ function KnowledgeBasePage({ user }) {
         />
       </Paper>
 
-      {/* Chunk Inspector Drawer */}
+      {/* Document Details Drawer */}
       <Drawer
         anchor="right"
         open={chunkDrawerOpen}
@@ -739,7 +725,7 @@ function KnowledgeBasePage({ user }) {
       >
         <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
           <Box>
-            <Typography variant="h6">Embedding Chunks</Typography>
+            <Typography variant="h6">Document Details</Typography>
             <Typography
               variant="caption"
               sx={{ fontFamily: 'var(--font-mono)', color: 'text.secondary' }}
@@ -747,7 +733,7 @@ function KnowledgeBasePage({ user }) {
               {selectedDoc?.source} ({selectedDoc?.id})
             </Typography>
           </Box>
-          <IconButton onClick={() => setChunkDrawerOpen(false)} aria-label="Close chunk inspector">
+          <IconButton onClick={() => setChunkDrawerOpen(false)} aria-label="Close document details">
             <CloseIcon />
           </IconButton>
         </Box>
@@ -760,34 +746,129 @@ function KnowledgeBasePage({ user }) {
           </Stack>
         ) : chunksError ? (
           <Alert severity="error">{chunksError}</Alert>
-        ) : chunks.length === 0 ? (
-          <Alert severity="info">No chunks found for this document.</Alert>
+        ) : !chunks || Array.isArray(chunks) ? (
+          <Alert severity="info">No details available for this document.</Alert>
         ) : (
-          <Stack spacing={1.75} sx={{ overflowY: 'auto', pr: 0.5 }}>
-            {chunks.map((chunk, idx) => (
-              <Paper key={chunk.chunk_id || chunk.id || idx} sx={{ p: 2 }}>
-                <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
-                  <Chip size="small" label={`Chunk #${idx + 1}`} variant="outlined" />
-                  <Typography
-                    variant="caption"
-                    sx={{ fontFamily: 'var(--font-mono)', color: 'text.secondary' }}
-                  >
-                    {(chunk.content || chunk.page_content || '').length} chars
+          <Stack spacing={2} sx={{ overflowY: 'auto', pr: 0.5 }}>
+            {/* Overview & Status */}
+            <Paper sx={{ p: 2 }}>
+              <Typography variant="subtitle2" fontWeight={700} sx={{ mb: 1.25 }}>
+                Overview &amp; Status
+              </Typography>
+              <Stack spacing={0.75}>
+                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <Typography variant="caption" color="text.secondary">Status</Typography>
+                  <Chip size="small" label={chunks.document?.status} color={STATUS_COLOR[chunks.document?.status] || 'default'} />
+                </Box>
+                <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 2 }}>
+                  <Typography variant="caption" color="text.secondary">Source type</Typography>
+                  <Typography variant="caption" sx={{ fontFamily: 'var(--font-mono)' }}>{chunks.document?.source_type}</Typography>
+                </Box>
+                <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 2 }}>
+                  <Typography variant="caption" color="text.secondary">Checksum</Typography>
+                  <Typography variant="caption" sx={{ fontFamily: 'var(--font-mono)', wordBreak: 'break-all', textAlign: 'right' }}>
+                    {chunks.document?.checksum || '—'}
                   </Typography>
                 </Box>
-                <Typography
-                  variant="body2"
-                  sx={{
-                    whiteSpace: 'pre-wrap',
-                    wordBreak: 'break-word',
-                    fontFamily: 'var(--font-mono)',
-                    fontSize: '0.8rem'
-                  }}
-                >
-                  {chunk.content || chunk.page_content || JSON.stringify(chunk, null, 2)}
-                </Typography>
-              </Paper>
-            ))}
+                <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 2 }}>
+                  <Typography variant="caption" color="text.secondary">Modified</Typography>
+                  <Typography variant="caption" sx={{ fontFamily: 'var(--font-mono)' }}>
+                    {chunks.document?.modified_at ? new Date(chunks.document.modified_at).toLocaleString() : '—'}
+                    {chunks.document?.modified_by ? ` (${chunks.document.modified_by})` : ''}
+                  </Typography>
+                </Box>
+                {chunks.document?.error_message && (
+                  <Alert severity="error" sx={{ mt: 1 }}>{chunks.document.error_message}</Alert>
+                )}
+              </Stack>
+            </Paper>
+
+            {/* Embedding & Vector Summary */}
+            <Paper sx={{ p: 2 }}>
+              <Typography variant="subtitle2" fontWeight={700} sx={{ mb: 1.25 }}>
+                Embedding &amp; Vector Summary
+              </Typography>
+              <Stack spacing={0.75}>
+                <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <Typography variant="caption" color="text.secondary">Collection</Typography>
+                  <Typography variant="caption" sx={{ fontFamily: 'var(--font-mono)', fontWeight: 600 }}>
+                    {chunks.embedding?.collection_name}
+                  </Typography>
+                </Box>
+                <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <Typography variant="caption" color="text.secondary">Embedding model</Typography>
+                  <Typography variant="caption" sx={{ fontFamily: 'var(--font-mono)' }}>
+                    {chunks.embedding?.embedding_model}
+                  </Typography>
+                </Box>
+                <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <Typography variant="caption" color="text.secondary">Vector schema</Typography>
+                  <Typography variant="caption" sx={{ fontFamily: 'var(--font-mono)' }}>
+                    {chunks.embedding?.vector_schema}
+                  </Typography>
+                </Box>
+                <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <Typography variant="caption" color="text.secondary">Indexed chunks</Typography>
+                  <Chip size="small" color="primary" variant="outlined" label={`${chunks.embedding?.chunk_count ?? 0} chunks`} />
+                </Box>
+              </Stack>
+            </Paper>
+
+            {/* Metadata & Labels */}
+            <Paper sx={{ p: 2 }}>
+              <Typography variant="subtitle2" fontWeight={700} sx={{ mb: 1.25 }}>
+                Metadata &amp; Labels
+              </Typography>
+              <Stack spacing={0.75}>
+                <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <Typography variant="caption" color="text.secondary">Owner / Sensitivity / Tier</Typography>
+                  <Typography variant="caption" sx={{ fontFamily: 'var(--font-mono)' }}>
+                    {chunks.document?.owner || '—'} · {chunks.document?.sensitivity || '—'} · {chunks.document?.tier ? `Tier ${chunks.document.tier}` : '—'}
+                  </Typography>
+                </Box>
+                <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <Typography variant="caption" color="text.secondary">Refresh cron</Typography>
+                  <Typography variant="caption" sx={{ fontFamily: 'var(--font-mono)' }}>
+                    {chunks.document?.refresh_cron || 'Static (N/A)'}
+                  </Typography>
+                </Box>
+                <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5, pt: 0.5 }}>
+                  {(chunks.document?.labels || []).length > 0 ? (
+                    chunks.document.labels.map((lbl) => (
+                      <Chip key={lbl} size="small" label={lbl} color="primary" variant="outlined" />
+                    ))
+                  ) : (
+                    <Typography variant="caption" color="text.secondary">No labels assigned</Typography>
+                  )}
+                </Box>
+              </Stack>
+            </Paper>
+
+            {/* Recent Events */}
+            <Paper sx={{ p: 2 }}>
+              <Typography variant="subtitle2" fontWeight={700} sx={{ mb: 1.25 }}>
+                Recent Events
+              </Typography>
+              {(chunks.recent_events || []).length === 0 ? (
+                <Typography variant="caption" color="text.secondary">No recent events recorded for this document.</Typography>
+              ) : (
+                <Stack spacing={1}>
+                  {chunks.recent_events.map((ev) => (
+                    <Box key={ev.id} sx={{ pb: 0.75, borderBottom: '1px solid', borderColor: 'divider' }}>
+                      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <Chip size="small" label={ev.event_type} variant="outlined" sx={{ height: 20, fontSize: '0.68rem' }} />
+                        <Typography variant="caption" color="text.secondary" sx={{ fontFamily: 'var(--font-mono)' }}>
+                          {ev.created_at ? new Date(ev.created_at).toLocaleString() : ''}
+                        </Typography>
+                      </Box>
+                      <Typography variant="caption" sx={{ display: 'block', mt: 0.5 }}>
+                        {ev.message}
+                      </Typography>
+                    </Box>
+                  ))}
+                </Stack>
+              )}
+            </Paper>
           </Stack>
         )}
       </Drawer>

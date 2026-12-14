@@ -280,18 +280,25 @@ function PlaygroundPage() {
                         <Chip key={lbl} size="small" label={lbl} variant="outlined" />
                       ))}
                     </Stack>
-                    <Stack direction="row" spacing={0.75}>
-                      <Chip
-                        size="small"
-                        label={`score: ${Number(hit.score).toFixed(3)}`}
-                        color="success"
-                        variant="outlined"
-                        sx={{ fontFamily: MONO, fontVariantNumeric: 'tabular-nums' }}
-                      />
-                      {hit.rerank_score !== null && hit.rerank_score !== undefined && (
+                    <Stack direction="row" spacing={0.75} flexWrap="wrap">
+                      {(() => {
+                        const rawScore = Number(hit.score || 0);
+                        const normScore = Math.max(0, Math.min(1, rawScore));
+                        const pct = Math.round(normScore * 100);
+                        return (
+                          <Chip
+                            size="small"
+                            label={`${pct}% match (${normScore.toFixed(3)})`}
+                            color={pct >= 70 ? 'success' : pct >= 40 ? 'primary' : 'default'}
+                            variant="outlined"
+                            sx={{ fontFamily: MONO, fontVariantNumeric: 'tabular-nums' }}
+                          />
+                        );
+                      })()}
+                      {hit.vector_score !== null && hit.vector_score !== undefined && (
                         <Chip
                           size="small"
-                          label={`rerank: ${Number(hit.rerank_score).toFixed(3)}`}
+                          label={`retrieval: ${Number(hit.vector_score).toFixed(3)}`}
                           variant="outlined"
                           sx={{ fontFamily: MONO, fontVariantNumeric: 'tabular-nums' }}
                         />

@@ -1,16 +1,16 @@
 # ASdlc Latest Risk Assessment Snapshot
-# Generated at: 2026-12-14T14:13:07.975Z
-# Change: display-normalized-retrieval-scores-docu (seq: 2)
+# Generated at: 2026-12-14T14:22:17.413Z
+# Change: display-normalized-retrieval-scores-docu (seq: 3)
 
 schema_version: 1
 change_id: display-normalized-retrieval-scores-docu
-seq: 2
-prev_hash: f4038266b0a5fcde6cae0f7f980b64da58b92846ff5b85cf121129934fce4df4
-timestamp: 2026-12-14T14:13:07.975Z
+seq: 3
+prev_hash: 3d870f01efa33614b51713e0d336480aa0fd332f87ad66499c91aa2f8595b173
+timestamp: 2026-12-14T14:22:17.413Z
 actor:
   type: system
   id: asdlc
-stage: spec
+stage: impl
 role: primary
 compared_to: null
 status: ready
@@ -18,8 +18,8 @@ verdict: ok
 defaulted_cause: null
 change_type: chore
 source:
-  base_sha: HEAD
-  head_sha: null
+  base_sha: origin/main
+  head_sha: HEAD
   harness_rules_version: 2026.10.0
   engine_version: 1.9.0
   task_ref: null
@@ -70,4 +70,4 @@ transition:
   to_level: L2
   direction: same
   triggers: []
-hash: 3d870f01efa33614b51713e0d336480aa0fd332f87ad66499c91aa2f8595b173
+hash: 5f397ec6609b1bf9fcfccead1a57c9380e7187f0353e5e17a7e0f0e4c8f40c7b
