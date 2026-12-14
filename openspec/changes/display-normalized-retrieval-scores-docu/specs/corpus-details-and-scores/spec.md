@@ -1,5 +1,8 @@
 # Spec: Normalized Retrieval Scores & Document Details Drawer
 
+## Purpose
+Display normalized 0-1 retrieval scores in Playground and replace chunk inspection with an O(1) Document Details drawer.
+
 ## ADDED Requirements
 
 ### Requirement: Normalized score display in Playground
