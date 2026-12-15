@@ -200,7 +200,7 @@ function StudioSidebar({ user }) {
           variant="caption"
           sx={{ color: 'text.secondary', fontSize: '0.72rem', display: 'block', mb: 1.75 }}
         >
-          BAAI/bge-m3
+          Hybrid Vector Index
         </Typography>
 
         <Box

@@ -118,7 +118,7 @@ function PlaygroundPage() {
               <InputLabel>Retrieval Mode</InputLabel>
               <Select label="Retrieval Mode" value={mode} onChange={(e) => setMode(e.target.value)}>
                 <MenuItem value="hybrid">Hybrid (Dense + Sparse RRF)</MenuItem>
-                <MenuItem value="semantic">Semantic (Dense bge-m3)</MenuItem>
+                <MenuItem value="semantic">Semantic (Dense Vector)</MenuItem>
                 <MenuItem value="sparse">Sparse (Keyword / Lexical)</MenuItem>
               </Select>
             </FormControl>
@@ -155,7 +155,7 @@ function PlaygroundPage() {
 
             <FormControlLabel
               control={<Switch checked={rerank} onChange={(e) => setRerank(e.target.checked)} />}
-              label="Enable Cross-Encoder Reranking (bge-reranker-v2-m3)"
+              label="Enable Cross-Encoder Reranking"
             />
 
             <Stack direction="row" spacing={1.25} justifyContent="flex-end">

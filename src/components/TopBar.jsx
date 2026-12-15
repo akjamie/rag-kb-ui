@@ -55,7 +55,7 @@ function TopBar() {
             display: { xs: 'none', sm: 'inline' }
           }}
         >
-          BAAI/bge-m3
+          Hybrid Vector Index
         </Typography>
         <Chip
           size="small"
