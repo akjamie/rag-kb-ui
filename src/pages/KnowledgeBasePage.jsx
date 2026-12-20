@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import {
   Box,
   Container,
@@ -127,7 +127,10 @@ function KnowledgeBasePage({ user }) {
     return () => clearTimeout(timer);
   }, [search]);
 
+  const fetchSeqRef = useRef(0);
+
   const fetchDocs = useCallback(async () => {
+    const seq = ++fetchSeqRef.current;
     setLoading(true);
     setError(null);
     try {
@@ -138,13 +141,18 @@ function KnowledgeBasePage({ user }) {
         status: statusFilter,
         source_type: sourceTypeFilter
       });
+      if (seq !== fetchSeqRef.current) return;
       const items = data.items || data.documents || data.logs || [];
       setDocs(items);
       setTotalCount(data.total ?? data.total_count ?? items.length);
+      setError(null);
     } catch (err) {
+      if (seq !== fetchSeqRef.current) return;
       setError(formatApiError(err, 'Unable to reach Knowledge Base service (:8001).'));
     } finally {
-      setLoading(false);
+      if (seq === fetchSeqRef.current) {
+        setLoading(false);
+      }
     }
   }, [page, rowsPerPage, debouncedSearch, statusFilter, sourceTypeFilter]);
 
