@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { getStoredAccessToken } from './oidcAuth';
+import { ensureFreshAccessToken, refreshOidcToken } from './oidcAuth';
 
 const DOC_LOG_API_HOST = import.meta.env.VITE_DOC_LOG_API_URL || 'http://localhost:8001';
 
@@ -22,8 +22,8 @@ export const getCurrentUser = () => {
   }
 };
 
-docLogApi.interceptors.request.use((config) => {
-  const token = getStoredAccessToken();
+docLogApi.interceptors.request.use(async (config) => {
+  const token = await ensureFreshAccessToken();
   const user = getCurrentUser();
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
@@ -36,6 +36,23 @@ docLogApi.interceptors.request.use((config) => {
   }
   return config;
 });
+
+docLogApi.interceptors.response.use(
+  (response) => response,
+  async (error) => {
+    const original = error?.config;
+    if (error?.response?.status === 401 && original && !original._oidcRetried) {
+      original._oidcRetried = true;
+      const newToken = await refreshOidcToken();
+      if (newToken) {
+        original.headers = original.headers || {};
+        original.headers.Authorization = `Bearer ${newToken}`;
+        return docLogApi(original);
+      }
+    }
+    return Promise.reject(error);
+  }
+);
 
 export const getAuthConfig = async () => {
   const response = await docLogApi.get('/auth/config');
