@@ -1,6 +1,7 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Box } from '@mui/material';
 import { useState, useEffect } from 'react';
+import { getStoredAccessToken, clearOidcSession } from './services/oidcAuth';
 import { ThemeProvider } from './contexts/ThemeContext';
 import TopBar from './components/TopBar';
 import StudioSidebar from './components/StudioSidebar';
@@ -17,7 +18,16 @@ function App() {
   useEffect(() => {
     const storedUser = localStorage.getItem('user');
     if (storedUser) {
-      setUser(JSON.parse(storedUser));
+      try {
+        const parsed = JSON.parse(storedUser);
+        if (parsed?.auth_mode === 'oidc' && !getStoredAccessToken()) {
+          clearOidcSession();
+        } else {
+          setUser(parsed);
+        }
+      } catch {
+        clearOidcSession();
+      }
     }
     setLoading(false);
   }, []);
