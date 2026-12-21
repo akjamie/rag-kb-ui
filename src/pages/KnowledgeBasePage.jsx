@@ -613,14 +613,20 @@ function KnowledgeBasePage({ user }) {
                         )}
                       </TableCell>
                       <TableCell>
-                        <Stack direction="row" spacing={0.5} flexWrap="wrap" useFlexGap>
-                          <Chip
-                            size="small"
-                            label={doc.tier ? `Tier ${doc.tier}` : 'Unassigned'}
-                            variant="outlined"
-                          />
+                        <Stack direction="row" spacing={0.5} flexWrap="wrap" useFlexGap alignItems="center">
+                          {doc.tier && (
+                            <Chip
+                              size="small"
+                              label={`Tier ${doc.tier}`}
+                              variant="outlined"
+                            />
+                          )}
                           {doc.sensitivity && (
-                            <Chip size="small" label={doc.sensitivity} variant="outlined" />
+                            <Chip
+                              size="small"
+                              label={doc.sensitivity}
+                              sx={{ bgcolor: 'action.hover', border: 'none' }}
+                            />
                           )}
                           {Array.isArray(doc.labels) &&
                             doc.labels.map((lbl) => (
@@ -632,6 +638,9 @@ function KnowledgeBasePage({ user }) {
                                 variant="outlined"
                               />
                             ))}
+                          {!doc.tier && !doc.sensitivity && (!Array.isArray(doc.labels) || doc.labels.length === 0) && !doc.owner && (
+                            <Typography variant="caption" color="text.disabled">—</Typography>
+                          )}
                         </Stack>
                         {doc.owner && (
                           <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.25 }}>
