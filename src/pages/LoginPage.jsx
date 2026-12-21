@@ -12,6 +12,9 @@ import {
 } from '@mui/material';
 import GridViewOutlinedIcon from '@mui/icons-material/GridViewOutlined';
 import { getAuthConfig } from '../services/api';
+import { completeOidcCallback, startOidcLogin } from '../services/oidcAuth';
+
+const DOC_LOG_API_URL = import.meta.env.VITE_DOC_LOG_API_URL || 'http://127.0.0.1:8001';
 
 function LoginPage() {
   const [authCfg, setAuthCfg] = useState({ auth_mode: 'demo', oidc_enabled: false });
@@ -21,7 +24,19 @@ function LoginPage() {
 
   useEffect(() => {
     getAuthConfig()
-      .then((cfg) => setAuthCfg(cfg))
+      .then(async (cfg) => {
+        setAuthCfg(cfg);
+        if (cfg.oidc_enabled && window.location.search.includes('code=')) {
+          try {
+            const userObj = await completeOidcCallback(cfg, DOC_LOG_API_URL, '/login');
+            if (userObj) {
+              window.location.href = '/';
+            }
+          } catch (cbErr) {
+            setError(cbErr.message || 'OIDC callback failed.');
+          }
+        }
+      })
       .catch(() => setAuthCfg({ auth_mode: 'demo', oidc_enabled: false }));
   }, []);
 
@@ -44,19 +59,12 @@ function LoginPage() {
     }
   };
 
-  const handleOidcLogin = () => {
-    if (!authCfg.authorization_endpoint || !authCfg.client_id) {
-      setError('OIDC is enabled on the backend, but authorization_endpoint or client_id is missing.');
-      return;
+  const handleOidcLogin = async () => {
+    try {
+      await startOidcLogin(authCfg, '/login');
+    } catch (err) {
+      setError(err.message || 'Failed to start OIDC login.');
     }
-    const redirectUri = `${window.location.origin}/login`;
-    const params = new URLSearchParams({
-      response_type: 'code',
-      client_id: authCfg.client_id,
-      redirect_uri: redirectUri,
-      scope: authCfg.scopes || 'openid profile email'
-    });
-    window.location.href = `${authCfg.authorization_endpoint}?${params.toString()}`;
   };
 
   return (

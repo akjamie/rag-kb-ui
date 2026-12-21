@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { getStoredAccessToken } from './oidcAuth';
 
 const DOC_LOG_API_HOST = import.meta.env.VITE_DOC_LOG_API_URL || 'http://localhost:8001';
 
@@ -22,7 +23,7 @@ export const getCurrentUser = () => {
 };
 
 docLogApi.interceptors.request.use((config) => {
-  const token = localStorage.getItem('token');
+  const token = getStoredAccessToken();
   const user = getCurrentUser();
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
