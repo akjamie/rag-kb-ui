@@ -126,6 +126,7 @@ export async function completeOidcCallback(authCfg, apiBaseUrl, redirectPath = '
   });
   if (!meResp.ok) {
     clearOidcSession();
+    window.history.replaceState({}, document.title, window.location.pathname);
     throw new Error(`Failed to load verified user profile (${meResp.status}).`);
   }
   const me = await meResp.json();

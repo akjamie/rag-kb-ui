@@ -17,6 +17,7 @@ import CodeIcon from '@mui/icons-material/Code';
 import ChatBubbleOutlineIcon from '@mui/icons-material/ChatBubbleOutline';
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import UserAvatar from './UserAvatar';
+import { clearOidcSession } from '../services/oidcAuth';
 
 const CHAT_UI_URL = import.meta.env.VITE_CHAT_UI_URL || 'http://127.0.0.1:5173';
 
@@ -34,7 +35,7 @@ function StudioSidebar({ user }) {
 
   const handleLogout = () => {
     setAnchorEl(null);
-    localStorage.removeItem('user');
+    clearOidcSession();
     window.location.reload();
   };
 
@@ -216,10 +217,10 @@ function StudioSidebar({ user }) {
             '&:hover': { bgcolor: 'action.hover' }
           }}
         >
-          <UserAvatar username={user?.username || 'Team user'} size={32} />
+          <UserAvatar username={user?.name || user?.username || 'Team user'} size={32} />
           <Box sx={{ minWidth: 0 }}>
             <Typography variant="body2" noWrap sx={{ fontWeight: 600, fontSize: '0.82rem', lineHeight: 1.2 }}>
-              {user?.username || 'Team user'}
+              {user?.name || user?.username || 'Team user'}
             </Typography>
             <Typography variant="caption" noWrap sx={{ color: 'text.secondary', fontSize: '0.72rem', display: 'block' }}>
               {user?.role === 'admin' ? 'Admin' : 'Workspace member'}

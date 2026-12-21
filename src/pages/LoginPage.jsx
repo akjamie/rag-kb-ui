@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {
   Box,
   Paper,
@@ -21,12 +21,14 @@ function LoginPage() {
   const [name, setName] = useState('Team user');
   const [role, setRole] = useState('admin');
   const [error, setError] = useState('');
+  const callbackHandledRef = useRef(false);
 
   useEffect(() => {
     getAuthConfig()
       .then(async (cfg) => {
         setAuthCfg(cfg);
-        if (cfg.oidc_enabled && window.location.search.includes('code=')) {
+        if (cfg.oidc_enabled && window.location.search.includes('code=') && !callbackHandledRef.current) {
+          callbackHandledRef.current = true;
           try {
             const userObj = await completeOidcCallback(cfg, DOC_LOG_API_URL, '/login');
             if (userObj) {
