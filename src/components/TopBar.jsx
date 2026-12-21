@@ -35,7 +35,7 @@ function TopBar() {
     >
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
         <Typography variant="body2" sx={{ color: 'text.secondary', fontSize: '0.85rem' }}>
-          Knowledge Studio
+          AI Workspace
         </Typography>
         <Typography variant="body2" sx={{ color: 'text.disabled', fontSize: '0.85rem' }}>
           /
@@ -59,7 +59,7 @@ function TopBar() {
         </Typography>
         <Chip
           size="small"
-          label="● KB Console"
+          label="Knowledge Base"
           sx={{
             height: 24,
             fontSize: '0.74rem',

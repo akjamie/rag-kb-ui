@@ -109,15 +109,15 @@ function LoginPage() {
           </Box>
           <Box sx={{ flexGrow: 1 }}>
             <Typography variant="h6" sx={{ fontWeight: 700, lineHeight: 1.2 }}>
-              Knowledge Studio
+              Knowledge Base
             </Typography>
             <Typography variant="caption" color="text.secondary">
-              KB Console · RAG Workspace
+              Documents & Retrieval · AI Workspace
             </Typography>
           </Box>
           <Chip
             size="small"
-            label={authCfg.oidc_enabled ? 'OIDC SSO' : 'POC Demo'}
+            label={authCfg.oidc_enabled ? 'SSO' : 'Demo'}
             color="primary"
             variant="outlined"
           />
@@ -133,7 +133,7 @@ function LoginPage() {
             size="large"
             onClick={handleOidcLogin}
           >
-            Continue with SSO (OIDC)
+            Sign in with SSO
           </Button>
         ) : (
           <>
@@ -146,7 +146,7 @@ function LoginPage() {
             />
             <Box>
               <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 0.75, fontWeight: 600 }}>
-                Role (API RBAC)
+                Role
               </Typography>
               <ToggleButtonGroup
                 exclusive
@@ -155,12 +155,12 @@ function LoginPage() {
                 value={role}
                 onChange={(_, val) => val && setRole(val)}
               >
-                <ToggleButton value="admin">Admin (Read + Write)</ToggleButton>
+                <ToggleButton value="admin">Admin</ToggleButton>
                 <ToggleButton value="member">Member (Read-only)</ToggleButton>
               </ToggleButtonGroup>
             </Box>
             <Button type="submit" variant="contained" fullWidth size="large">
-              Enter Knowledge Studio
+              Enter Knowledge Base
             </Button>
           </>
         )}

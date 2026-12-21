@@ -73,7 +73,7 @@ function StudioSidebar({ user }) {
         </Box>
         <Box>
           <Typography variant="subtitle2" sx={{ fontWeight: 700, lineHeight: 1.15, fontSize: '0.95rem' }}>
-            Knowledge
+            Knowledge Base
           </Typography>
           <Typography
             variant="caption"
@@ -85,7 +85,7 @@ function StudioSidebar({ user }) {
               display: 'block'
             }}
           >
-            STUDIO
+            AI WORKSPACE
           </Typography>
         </Box>
       </Box>
@@ -168,7 +168,7 @@ function StudioSidebar({ user }) {
               <ChatBubbleOutlineIcon sx={{ fontSize: 18 }} />
             </ListItemIcon>
             <ListItemText
-              primary="Chat"
+              primary="AI Chat"
               primaryTypographyProps={{ fontSize: '0.875rem', fontWeight: 500 }}
             />
             <OpenInNewIcon sx={{ fontSize: 14, color: 'text.secondary' }} />
@@ -193,9 +193,9 @@ function StudioSidebar({ user }) {
         </Typography>
         <Typography
           variant="body2"
-          sx={{ fontWeight: 600, fontSize: '0.82rem', fontFamily: 'var(--font-mono)' }}
+          sx={{ fontWeight: 600, fontSize: '0.82rem' }}
         >
-          rag_docs_bge_m3
+          Default Index
         </Typography>
         <Typography
           variant="caption"
