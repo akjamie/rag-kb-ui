@@ -38,9 +38,7 @@ export function getStoredAccessToken() {
   return sessionStorage.getItem(TOKEN_KEY) || localStorage.getItem('token') || '';
 }
 
-export function clearOidcSession() {
-  sessionStorage.removeItem(VERIFIER_KEY);
-  sessionStorage.removeItem(STATE_KEY);
+export function clearAuthTokens() {
   sessionStorage.removeItem(TOKEN_KEY);
   sessionStorage.removeItem(REFRESH_TOKEN_KEY);
   sessionStorage.removeItem(ID_TOKEN_KEY);
@@ -49,6 +47,12 @@ export function clearOidcSession() {
   sessionStorage.removeItem(CLIENT_ID_KEY);
   localStorage.removeItem('token');
   localStorage.removeItem('user');
+}
+
+export function clearOidcSession() {
+  sessionStorage.removeItem(VERIFIER_KEY);
+  sessionStorage.removeItem(STATE_KEY);
+  clearAuthTokens();
 }
 
 function isTokenExpiringSoon(skewMs = 60_000) {

@@ -2,7 +2,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Box } from '@mui/material';
 import { useState, useEffect } from 'react';
 import { getAuthConfig } from './services/api';
-import { getStoredAccessToken, clearOidcSession } from './services/oidcAuth';
+import { getStoredAccessToken, clearAuthTokens } from './services/oidcAuth';
 import { ThemeProvider } from './contexts/ThemeContext';
 import TopBar from './components/TopBar';
 import StudioSidebar from './components/StudioSidebar';
@@ -25,17 +25,17 @@ function App() {
         try {
           parsed = JSON.parse(storedUser);
         } catch {
-          clearOidcSession();
+          clearAuthTokens();
         }
       }
       if (parsed?.auth_mode === 'oidc' && !getStoredAccessToken()) {
-        clearOidcSession();
+        clearAuthTokens();
         parsed = null;
       }
       try {
         const cfg = await getAuthConfig();
         if (cfg?.oidc_enabled && (!parsed || parsed.auth_mode !== 'oidc' || !getStoredAccessToken())) {
-          clearOidcSession();
+          clearAuthTokens();
           parsed = null;
         }
       } catch {
