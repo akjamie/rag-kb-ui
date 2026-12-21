@@ -1,6 +1,7 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { Box } from '@mui/material';
 import { useState, useEffect } from 'react';
+import { getAuthConfig } from './services/api';
 import { getStoredAccessToken, clearOidcSession } from './services/oidcAuth';
 import { ThemeProvider } from './contexts/ThemeContext';
 import TopBar from './components/TopBar';
@@ -16,20 +17,39 @@ function App() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const storedUser = localStorage.getItem('user');
-    if (storedUser) {
-      try {
-        const parsed = JSON.parse(storedUser);
-        if (parsed?.auth_mode === 'oidc' && !getStoredAccessToken()) {
+    let active = true;
+    const init = async () => {
+      const storedUser = localStorage.getItem('user');
+      let parsed = null;
+      if (storedUser) {
+        try {
+          parsed = JSON.parse(storedUser);
+        } catch {
           clearOidcSession();
-        } else {
-          setUser(parsed);
+        }
+      }
+      if (parsed?.auth_mode === 'oidc' && !getStoredAccessToken()) {
+        clearOidcSession();
+        parsed = null;
+      }
+      try {
+        const cfg = await getAuthConfig();
+        if (cfg?.oidc_enabled && (!parsed || parsed.auth_mode !== 'oidc' || !getStoredAccessToken())) {
+          clearOidcSession();
+          parsed = null;
         }
       } catch {
-        clearOidcSession();
+        // Keep parsed state if auth config check fails transiently
       }
-    }
-    setLoading(false);
+      if (active) {
+        setUser(parsed);
+        setLoading(false);
+      }
+    };
+    init();
+    return () => {
+      active = false;
+    };
   }, []);
 
   if (loading) {
