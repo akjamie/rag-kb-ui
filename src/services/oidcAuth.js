@@ -178,6 +178,7 @@ export async function completeOidcCallback(authCfg, apiBaseUrl, redirectPath = '
   sessionStorage.removeItem(VERIFIER_KEY);
 
   if (!expectedState || returnedState !== expectedState) {
+    window.history.replaceState({}, document.title, window.location.pathname);
     throw new Error('OIDC state validation failed (possible CSRF). Please retry sign-in.');
   }
   if (!verifier || !authCfg?.token_endpoint || !authCfg?.client_id) {
