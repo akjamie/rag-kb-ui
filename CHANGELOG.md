@@ -1,5 +1,11 @@
 # Changelog
 
+## [2.1.0] - 2026-12-24
+
+### Added
+- **GitHub Actions CI**: Added `.github/workflows/ci.yml` running `npm ci`, `npm test`, and `npm run build` on Node 20.
+- **Environment Template**: Added secret-free `.env.example` aligned with the shared `v2.1.0` stack.
+
 ## [2.0.0] - 2026-12-21
 
 ### Added
